@@ -22,6 +22,7 @@ const GRUPOS_ADMIN: Grupo[] = [
       { rota: "/confirmacao-posto", rotulo: "Confirmação de posto" },
       { rota: "/confirmacao-posto/historico", rotulo: "Histórico de postos" },
       { rota: "/confirmacao-posto/fechamento", rotulo: "Fechamento de FT" },
+      { rota: "/confirmacao-posto/movimentacoes", rotulo: "Movimentações dos postos" },
       { rota: "/equipamentos-posto", rotulo: "Equipamentos do posto" },
       { rota: "/localizacao-equipe", rotulo: "Localização da equipe" },
     ],
