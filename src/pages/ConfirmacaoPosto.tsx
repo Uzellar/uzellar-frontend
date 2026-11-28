@@ -12,7 +12,7 @@ import {
   ROTULO_COBERTURA,
   ROTULO_MOTIVO_RESERVA,
   ROTULO_STATUS,
-  apiPostos,
+  apiPostos as apiPostosBase,
   corDoStatus,
   dataBr,
   dataHoraBr,
@@ -26,6 +26,19 @@ import type { Aba, ApoioExtra, FtOpcao, LinhaColaborador, PostoResumo, ReservaOp
 import { ativarPush, estadoPush } from "../lib/anotacoes";
 import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import type { EstadoPush } from "../lib/anotacoes";
+
+// Motivo da alteração (11/2026): ao mexer numa marcação já feita, a tela pede
+// o motivo antes; ele vai junto em toda gravação de /registros até a janela
+// fechar (o servidor recusa a alteração sem motivo e grava no histórico).
+let motivoAlteracaoAtual: string | null = null;
+function apiPostos<T>(caminho: string, opcoes: RequestInit = {}, erroPadrao?: string): Promise<T> {
+  const metodo = (opcoes.method ?? "GET").toUpperCase();
+  if (motivoAlteracaoAtual && caminho.startsWith("/registros") && (metodo === "POST" || metodo === "DELETE")) {
+    const corpo = opcoes.body ? JSON.parse(String(opcoes.body)) : {};
+    opcoes = { ...opcoes, body: JSON.stringify({ ...corpo, motivoAlteracao: motivoAlteracaoAtual }) };
+  }
+  return erroPadrao === undefined ? apiPostosBase<T>(caminho, opcoes) : apiPostosBase<T>(caminho, opcoes, erroPadrao);
+}
 
 // Confirmação de posto operacional (11/2026). O supervisor escolhe a aba
 // (Diurno, Limpeza ou Noturno), o posto e confirma cada colaborador do
@@ -1536,6 +1549,43 @@ function JanelaRemanejar({
 
 // ---------------- cadastrar iniciante ----------------
 
+// ---------------- Motivo da alteração ----------------
+
+// Marcação já feita: antes de mudar ou desmarcar, pede o motivo (fica no histórico).
+function JanelaMotivo({ linha, onFechar, onConfirmar }: { linha: LinhaColaborador; onFechar: () => void; onConfirmar: (motivo: string) => void }) {
+  const [texto, setTexto] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const reg = linha.registro;
+  const confirmar = () => {
+    const t = texto.replace(/\s+/g, " ").trim();
+    if (t.length < 5) return setErro("Escreva o motivo (pelo menos 5 letras).");
+    onConfirmar(t);
+  };
+  return (
+    <Janela titulo={`Alterar marcação — ${linha.nome}`} onFechar={onFechar}>
+      <p className="text-xs text-white/60 m-0">
+        Já marcado como <b>{reg ? ROTULO_STATUS[reg.status] ?? reg.status : ""}</b>
+        {reg?.registradoPorNome ? ` por ${reg.registradoPorNome}` : ""}
+        {reg?.atualizadoEm ? ` em ${dataHoraBr(reg.atualizadoEm)}` : ""}. Para mudar ou desmarcar, informe o motivo — ele fica no histórico.
+      </p>
+      <Rotulo>Motivo da alteração</Rotulo>
+      <textarea
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        maxLength={300}
+        rows={3}
+        autoFocus
+        className={`${estiloCampo} h-auto py-2`}
+        placeholder="Ex.: marquei a pessoa errada; o colaborador chegou depois"
+      />
+      {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
+      <button type="button" onClick={confirmar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho }}>
+        Continuar
+      </button>
+    </Janela>
+  );
+}
+
 // ---------------- Novo posto (só Admin Master) ----------------
 
 // Cria um posto vazio ligado a um condomínio (quem tem o condomínio liberado
@@ -2130,9 +2180,28 @@ export default function ConfirmacaoPosto() {
     }
   };
 
-  const fecharAcao = useCallback(() => setAcao(null), []);
+  const fecharAcao = useCallback(() => {
+    motivoAlteracaoAtual = null;
+    setAcao(null);
+  }, []);
+
+  // Marcação já feita (11/2026): pede o motivo antes de mudar ou desmarcar.
+  const [pedirMotivo, setPedirMotivo] = useState<{ linha: LinhaColaborador; seguir: () => void } | null>(null);
+  const comMotivo = (linha: LinhaColaborador, seguir: () => void) => {
+    motivoAlteracaoAtual = null;
+    if (linha.registro) setPedirMotivo({ linha, seguir });
+    else seguir();
+  };
+  const limparMotivo = () => {
+    motivoAlteracaoAtual = null;
+  };
+  const acaoComMotivo = (a: Acao) => {
+    if (a.tipo === "cobertura" || a.tipo === "reservaDestino" || a.tipo === "recolhimento" || a.tipo === "demissao") comMotivo(a.linha, () => setAcao(a));
+    else setAcao(a);
+  };
   const [versaoApoios, setVersaoApoios] = useState(0);
   const salvoAcao = async () => {
+    motivoAlteracaoAtual = null;
     setAcao(null);
     setVersaoApoios((v) => v + 1);
     await recarregar();
@@ -2192,9 +2261,9 @@ export default function ConfirmacaoPosto() {
                           reserva={dia.posto.tipo === "RESERVA"}
                           podeMarcar={dia.podeMarcar}
                           ocupado={ocupado}
-                          onMarcar={marcar}
-                          onAcao={setAcao}
-                          onDesmarcar={desmarcar}
+                          onMarcar={(l, s) => comMotivo(l, () => marcar(l, s).finally(limparMotivo))}
+                          onAcao={acaoComMotivo}
+                          onDesmarcar={(l) => comMotivo(l, () => desmarcar(l).finally(limparMotivo))}
                         />
                       ))}
                     </div>
@@ -2402,6 +2471,18 @@ export default function ConfirmacaoPosto() {
       )}
       {acao?.tipo === "novoIniciante" && <JanelaNovoIniciante postoInicial={acao.posto} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "novoPosto" && <JanelaNovoPosto onFechar={fecharAcao} onCriado={criadoPosto} />}
+      {pedirMotivo && (
+        <JanelaMotivo
+          linha={pedirMotivo.linha}
+          onFechar={() => setPedirMotivo(null)}
+          onConfirmar={(motivo) => {
+            const seguir = pedirMotivo.seguir;
+            setPedirMotivo(null);
+            motivoAlteracaoAtual = motivo;
+            seguir();
+          }}
+        />
+      )}
       {acao?.tipo === "cadastro" && postoId && (
         <JanelaCadastro linha={acao.linha} postoId={postoId} ehReserva={dia?.posto.tipo === "RESERVA"} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />
       )}
