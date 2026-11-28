@@ -36,7 +36,7 @@ export const ROTULO_STATUS: Record<string, string> = {
 export const ROTULO_MOTIVO_RESERVA: Record<string, string> = {
   FALTA: "Falta",
   FERIAS: "Férias",
-  VAGO: "Posto vago",
+  VAGO: "Vaga aberta",
   RECOLHIMENTO: "Recolhimento",
   TREINAMENTO: "Treinamento",
   APOIO: "Apoio extra",
