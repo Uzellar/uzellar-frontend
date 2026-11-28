@@ -340,7 +340,7 @@ function EscolhaCobertura({
                   <span className="block text-sm text-white">
                     {escolhido ? "✓ " : ""}
                     {c.nome}
-                    {c.mesmoPosto && <span className="text-[10px] text-emerald-300 ml-2">mesmo posto</span>}
+                    {c.mesmoPosto && <span className="text-[10px] text-emerald-300 ml-2">plantão oposto</span>}
                   </span>
                   <span className="block text-[11px] text-white/50">
                     {c.posto} · {ROTULO_AREA[c.area] ?? c.area} · {c.turno === "NOTURNO" ? "Noturno" : "Diurno"}
@@ -1586,6 +1586,133 @@ function JanelaRemanejar({
 
 // ---------------- cadastrar iniciante ----------------
 
+// ---------------- Troca de plantão ----------------
+
+// Troca de plantão (11/2026): motivo obrigatório e com quem trocou. No posto,
+// a pessoa é obrigatória; na Reserva Técnica é opcional (pode ter sido com
+// alguém de outro posto). Quem veio no lugar fica Confirmado (verde) no dia.
+// Não conta como falta.
+function JanelaTroca({
+  linha,
+  reserva,
+  postoId,
+  data,
+  onFechar,
+  onSalvo,
+}: {
+  linha: LinhaColaborador;
+  reserva: boolean;
+  postoId: string;
+  data: string;
+  onFechar: () => void;
+  onSalvo: () => void;
+}) {
+  const r = linha.registro?.status === "TROCA" ? linha.registro : null;
+  const [motivo, setMotivo] = useState(r?.observacao ?? "");
+  const [comAlguem, setComAlguem] = useState(!reserva || !!r?.coberturaColaboradorId);
+  const [outro, setOutro] = useState<{ id: string; rotulo: string } | null>(
+    r?.coberturaColaboradorId ? { id: r.coberturaColaboradorId, rotulo: r.coberturaNome ?? "" } : null,
+  );
+  const [busca, setBusca] = useState("");
+  const [lista, setLista] = useState<FtOpcao[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  // Mesma lista da FT: do mesmo posto só o plantão oposto; outros postos e Reserva.
+  useEffect(() => {
+    if (!comAlguem) return;
+    const t = setTimeout(() => {
+      const q = new URLSearchParams({ data, postoId });
+      if (busca.trim()) q.set("q", busca.trim());
+      apiPostos<FtOpcao[]>(`/ft?${q.toString()}`)
+        .then((l) => setLista(l.filter((x) => x.id !== linha.id)))
+        .catch(() => setLista([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [comAlguem, busca, data, postoId, linha.id]);
+
+  const salvar = async () => {
+    setErro(null);
+    if (motivo.trim().length < 3) return setErro("Informe o motivo da troca.");
+    if (comAlguem && !outro) return setErro("Escolha com quem foi a troca.");
+    setSalvando(true);
+    try {
+      await apiPostos("/registros", {
+        method: "POST",
+        body: JSON.stringify({
+          colaboradorId: linha.id,
+          data,
+          status: "TROCA",
+          observacao: motivo.trim(),
+          ...(comAlguem && outro ? { coberturaColaboradorId: outro.id } : {}),
+        }),
+      });
+      onSalvo();
+    } catch (e) {
+      setErro((e as Error).message);
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Janela titulo={`Troca de plantão — ${linha.nome}`} onFechar={onFechar}>
+      <p className="text-xs text-white/60 m-0">
+        {dataBr(data)} · não conta como falta.{comAlguem ? " Quem veio no lugar fica Confirmado (verde) no dia." : ""}
+      </p>
+      <Rotulo>Motivo da troca</Rotulo>
+      <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} rows={2} className={`${estiloCampo} h-auto py-2`} />
+      {reserva && (
+        <label className="flex items-center gap-2 mt-3 text-xs text-white/80">
+          <input type="checkbox" checked={comAlguem} onChange={(e) => setComAlguem(e.target.checked)} />
+          Foi com alguém de outro posto
+        </label>
+      )}
+      {comAlguem && (
+        <>
+          <Rotulo>Trocou com</Rotulo>
+          {outro && (
+            <div className="rounded-lg border px-3 py-2 mb-2 text-sm text-white" style={{ borderColor: "rgba(52,211,153,0.5)", background: "rgba(52,211,153,0.10)" }}>
+              ✓ {outro.rotulo}
+            </div>
+          )}
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar colaborador ou posto" className={estiloCampo} />
+          <div className="mt-2 rounded-lg border border-white/10" style={{ maxHeight: 240, overflowY: "auto" }}>
+            {lista === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
+            {lista?.length === 0 && <p className="text-xs text-white/50 p-3 m-0">Ninguém encontrado.</p>}
+            {lista?.map((c) => {
+              const escolhido = c.id === outro?.id;
+              const ocupado = !!c.cobrindo && !escolhido;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => setOutro({ id: c.id, rotulo: `${c.nome} (${c.posto})` })}
+                  className={`w-full text-left px-3 py-2 border-b border-white/5 ${escolhido ? "bg-emerald-500/15" : ""} ${ocupado ? "opacity-40" : ""}`}
+                >
+                  <span className="block text-sm text-white">
+                    {escolhido ? "✓ " : ""}
+                    {c.nome}
+                    {c.mesmoPosto && <span className="text-[10px] text-emerald-300 ml-2">plantão oposto</span>}
+                  </span>
+                  <span className="block text-[11px] text-white/50">
+                    {c.posto} · {ROTULO_AREA[c.area] ?? c.area} · {c.turno === "NOTURNO" ? "Noturno" : "Diurno"}
+                    {c.cobrindo ? ` · já cobrindo ${c.cobrindo}` : c.situacao ? ` · ${c.situacao} neste dia` : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+        {salvando ? "Salvando..." : "Registrar troca"}
+      </button>
+    </Janela>
+  );
+}
+
 // ---------------- Motivo da alteração ----------------
 
 // Marcação já feita: antes de mudar ou desmarcar, pede o motivo (fica no histórico).
@@ -1921,6 +2048,7 @@ type Acao =
   | { tipo: "novoIniciante"; posto: { id: string; nome: string } | null }
   | { tipo: "cadastro"; linha: LinhaColaborador | null }
   | { tipo: "novoPosto" }
+  | { tipo: "troca"; linha: LinhaColaborador }
   | { tipo: "apoio"; posto: { id: string; nome: string } };
 
 function CartaoColaborador({
@@ -1948,7 +2076,7 @@ function CartaoColaborador({
 
   const botao = (s: Status, rotulo: string, verde: boolean) => {
     const ativo = reg?.status === s;
-    const c = ativo ? (verde ? CORES_STATUS.verde : s === "FOLGA" ? CORES_STATUS.cinza : s === "FERIAS" ? CORES_STATUS.amarelo : CORES_STATUS.vermelho) : null;
+    const c = ativo ? (verde ? CORES_STATUS.verde : s === "FOLGA" ? CORES_STATUS.cinza : s === "FERIAS" || s === "TROCA" ? CORES_STATUS.amarelo : CORES_STATUS.vermelho) : null;
     return (
       <button
         key={s}
@@ -1961,6 +2089,7 @@ function CartaoColaborador({
           if (s === "CONFIRMADO" && reserva && !ativo) return onAcao({ tipo: "reservaDestino", linha });
           if (s === "RECOLHIMENTO") return onAcao({ tipo: "recolhimento", linha });
           if (s === "DEMITIDO") return onAcao({ tipo: "demissao", linha });
+          if (s === "TROCA") return onAcao({ tipo: "troca", linha });
           if (!ativo) onMarcar(linha, s);
         }}
         className="h-11 rounded-lg text-xs font-bold"
@@ -2065,6 +2194,7 @@ function CartaoColaborador({
           {botao("RECOLHIMENTO", "⛔ Recolhimento", false)}
           {botao("DEMITIDO", "🚫 Demitido", false)}
           {botao("FOLGA", "💤 Folga", false)}
+          {botao("TROCA", "🔄 Troca de plantão", false)}
         </div>
       )}
 
@@ -2321,7 +2451,7 @@ export default function ConfirmacaoPosto() {
     motivoAlteracaoAtual = null;
   };
   const acaoComMotivo = (a: Acao) => {
-    if (a.tipo === "cobertura" || a.tipo === "reservaDestino" || a.tipo === "recolhimento" || a.tipo === "demissao") comMotivo(a.linha, () => setAcao(a));
+    if (a.tipo === "cobertura" || a.tipo === "reservaDestino" || a.tipo === "recolhimento" || a.tipo === "demissao" || a.tipo === "troca") comMotivo(a.linha, () => setAcao(a));
     else setAcao(a);
   };
   const [versaoApoios, setVersaoApoios] = useState(0);
@@ -2614,6 +2744,9 @@ export default function ConfirmacaoPosto() {
       )}
       {acao?.tipo === "novoIniciante" && <JanelaNovoIniciante postoInicial={acao.posto} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "novoPosto" && <JanelaNovoPosto onFechar={fecharAcao} onCriado={criadoPosto} />}
+      {acao?.tipo === "troca" && (
+        <JanelaTroca linha={acao.linha} reserva={dia?.posto.tipo === "RESERVA"} postoId={postoId ?? ""} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />
+      )}
       {pedirMotivo && (
         <JanelaMotivo
           linha={pedirMotivo.linha}
