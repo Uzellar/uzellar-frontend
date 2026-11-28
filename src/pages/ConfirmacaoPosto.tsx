@@ -179,9 +179,13 @@ function EscolhaCobertura({
   setOutros,
   tipos,
   titulo = "Quem cobriu?",
+  ftFixo,
+  setFtFixo,
 }: {
   tipos?: TipoCobertura[];
   titulo?: string;
+  ftFixo?: boolean;
+  setFtFixo?: (v: boolean) => void;
   data: string;
   postoId: string;
   faltouId: string;
@@ -204,6 +208,7 @@ function EscolhaCobertura({
   const [sugestoes, setSugestoes] = useState<{ nome: string; vezes: number }[]>([]);
   const [buscaFt, setBuscaFt] = useState("");
   const [listaFt, setListaFt] = useState<FtOpcao[] | null>(null);
+  const [ftMesmo, setFtMesmo] = useState(false);
 
   // FT: colegas do mesmo posto primeiro; pesquisa em todos os postos (inclusive Reserva Técnica).
   useEffect(() => {
@@ -305,6 +310,14 @@ function EscolhaCobertura({
               ✓ {ftRotulo}
             </div>
           )}
+          {ftId && ftMesmo && setFtFixo && (
+            <label className="flex items-start gap-2 rounded-lg border border-white/10 px-3 py-2 mb-2 text-xs text-white/80">
+              <input type="checkbox" checked={!!ftFixo} onChange={(e) => setFtFixo(e.target.checked)} className="mt-0.5" />
+              <span>
+                {ftRotulo.replace(/ \(.*\)$/, "")} já é fixo(a) deste posto. Marcar como <b style={{ color: "#34d399" }}>Confirmado (verde)</b> em {dataBr(data)}?
+              </span>
+            </label>
+          )}
           <input value={buscaFt} onChange={(e) => setBuscaFt(e.target.value)} placeholder="Pesquisar colaborador ou posto" className={estiloCampo} />
           <div className="mt-2 rounded-lg border border-white/10" style={{ maxHeight: 260, overflowY: "auto" }}>
             {listaFt === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
@@ -317,7 +330,11 @@ function EscolhaCobertura({
                   key={c.id}
                   type="button"
                   disabled={ocupado}
-                  onClick={() => setFt(c.id, `${c.nome} (${c.posto})`)}
+                  onClick={() => {
+                    setFt(c.id, `${c.nome} (${c.posto})`);
+                    setFtMesmo(c.mesmoPosto);
+                    setFtFixo?.(c.mesmoPosto);
+                  }}
                   className={`w-full text-left px-3 py-2 border-b border-white/5 ${escolhido ? "bg-emerald-500/15" : ""} ${ocupado ? "opacity-40" : ""}`}
                 >
                   <span className="block text-sm text-white">
@@ -416,6 +433,7 @@ function JanelaCobertura({
   const [reservaId, setReservaId] = useState<string | null>(r?.coberturaTipo === "RESERVA" ? r.coberturaColaboradorId : null);
   const [ftId, setFtId] = useState<string | null>(r?.coberturaTipo === "FT" ? r.coberturaColaboradorId : null);
   const [ftRotulo, setFtRotulo] = useState(r?.coberturaTipo === "FT" ? r.coberturaNome ?? "" : "");
+  const [ftFixo, setFtFixo] = useState(false);
   const [outros, setOutros] = useState(r?.coberturaTipo === "OUTROS" ? r.coberturaNome ?? "" : "");
   const [nomeFree, setNomeFree] = useState(r?.coberturaTipo === "FREELANCER" ? r.coberturaNome ?? "" : "");
   const [valorFree, setValorFree] = useState(r?.coberturaValor != null ? String(r.coberturaValor).replace(".", ",") : "");
@@ -448,6 +466,13 @@ function JanelaCobertura({
           ...(obs.trim() ? { observacao: obs.trim() } : {}),
         }),
       });
+      if (tipo === "FT" && ftId && ftFixo) {
+        // FT de quem já é fixo deste posto: fica Confirmado (verde) no dia (11/2026).
+        await apiPostos("/registros", {
+          method: "POST",
+          body: JSON.stringify({ colaboradorId: ftId, data, status: "CONFIRMADO", motivoAlteracao: `FT cobrindo ${linha.nome}` }),
+        }).catch(() => undefined);
+      }
       onSalvo();
     } catch (e) {
       setErro((e as Error).message);
@@ -474,6 +499,8 @@ function JanelaCobertura({
         setReservaId={setReservaId}
         ftId={ftId}
         ftRotulo={ftRotulo}
+        ftFixo={ftFixo}
+        setFtFixo={setFtFixo}
         setFt={(id, rotulo) => {
           setFtId(id);
           setFtRotulo(rotulo);
@@ -996,6 +1023,7 @@ function JanelaRecolhimento({
   const [reservaId, setReservaId] = useState<string | null>(null);
   const [ftId, setFtId] = useState<string | null>(null);
   const [ftRotulo, setFtRotulo] = useState("");
+  const [ftFixo, setFtFixo] = useState(false);
   const [outros, setOutros] = useState("");
   const [nomeFree, setNomeFree] = useState("");
   const [valorFree, setValorFree] = useState("");
@@ -1037,6 +1065,13 @@ function JanelaRecolhimento({
           ...(motivo.trim() ? { observacao: motivo.trim() } : {}),
         }),
       });
+      if (tipo === "FT" && ftId && ftFixo) {
+        // FT de quem já é fixo deste posto: fica Confirmado (verde) no dia (11/2026).
+        await apiPostos("/registros", {
+          method: "POST",
+          body: JSON.stringify({ colaboradorId: ftId, data, status: "CONFIRMADO", motivoAlteracao: `FT cobrindo ${linha.nome}` }),
+        }).catch(() => undefined);
+      }
       onSalvo();
     } catch (e) {
       setErro((e as Error).message);
@@ -1065,6 +1100,8 @@ function JanelaRecolhimento({
         setReservaId={setReservaId}
         ftId={ftId}
         ftRotulo={ftRotulo}
+        ftFixo={ftFixo}
+        setFtFixo={setFtFixo}
         setFt={(id, rotulo) => {
           setFtId(id);
           setFtRotulo(rotulo);
@@ -2086,8 +2123,92 @@ function CartaoColaborador({
 
 // ---------------- página ----------------
 
+// ---------------- Limite de porteiros noturnos ----------------
+
+// Máximo de porteiros noturnos por plantão (11/2026). Pessoa a mais só como
+// apoio extra; o servidor bloqueia incluir/remanejar acima do limite.
+function LimiteNoturno({ posto, onSalvo }: { posto: DiaResposta["posto"]; onSalvo: () => void }) {
+  const [editando, setEditando] = useState(false);
+  const [imp, setImp] = useState(posto.limiteNoturnoImpar == null ? "" : String(posto.limiteNoturnoImpar));
+  const [par, setPar] = useState(posto.limiteNoturnoPar == null ? "" : String(posto.limiteNoturnoPar));
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const n = posto.noturnos ?? { IMPAR: 0, PAR: 0 };
+  const semLimite = posto.limiteNoturnoImpar == null && posto.limiteNoturnoPar == null;
+  const item = (rotulo: string, atual: number, limite: number | null | undefined) => {
+    const passou = limite != null && atual > limite;
+    return (
+      <span style={{ color: passou ? "#f87171" : "#e5e7eb", fontWeight: passou ? 700 : 400 }}>
+        {rotulo} {atual}
+        {limite != null ? ` de ${limite}` : ""}
+        {passou ? " — acima do limite" : ""}
+      </span>
+    );
+  };
+  const salvar = async () => {
+    const ler = (t: string) => (t.trim() === "" ? null : Number(t));
+    const a = ler(imp);
+    const b = ler(par);
+    if ([a, b].some((v) => v !== null && (!Number.isInteger(v) || v < 0 || v > 20))) return setErro("Use números de 0 a 20 (vazio = sem limite).");
+    setErro(null);
+    setSalvando(true);
+    try {
+      await apiPostos(`/postos/${posto.id}`, { method: "PATCH", body: JSON.stringify({ limiteNoturnoImpar: a, limiteNoturnoPar: b }) });
+      setEditando(false);
+      onSalvo();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  };
+  return (
+    <div className="rounded-lg border border-white/10 px-3 py-2 mb-3 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-white/50">Porteiros noturnos por plantão:</span>
+        {item("Ímpar", n.IMPAR, posto.limiteNoturnoImpar)}
+        <span className="text-white/30">·</span>
+        {item("Par", n.PAR, posto.limiteNoturnoPar)}
+        {semLimite && <span className="text-white/40">(sem limite definido)</span>}
+        {ehAdminMaster() && !editando && (
+          <button type="button" onClick={() => setEditando(true)} className="underline text-white/50 ml-auto">
+            Editar limite
+          </button>
+        )}
+      </div>
+      {editando && (
+        <div className="flex flex-wrap items-end gap-2 mt-2">
+          <label className="text-[11px] text-white/50 flex flex-col gap-1">
+            Máx. ímpar
+            <input value={imp} onChange={(e) => setImp(e.target.value)} inputMode="numeric" className={`${estiloCampo} w-24`} />
+          </label>
+          <label className="text-[11px] text-white/50 flex flex-col gap-1">
+            Máx. par
+            <input value={par} onChange={(e) => setPar(e.target.value)} inputMode="numeric" className={`${estiloCampo} w-24`} />
+          </label>
+          <button type="button" disabled={salvando} onClick={salvar} className="h-10 px-4 rounded-full text-white text-xs font-semibold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+            {salvando ? "Salvando..." : "Salvar"}
+          </button>
+          <button type="button" onClick={() => setEditando(false)} className="h-10 px-3 text-white/60 text-xs underline">
+            Cancelar
+          </button>
+        </div>
+      )}
+      {erro && <p className="text-red-400 m-0 mt-1">{erro}</p>}
+      <p className="m-0 mt-1 text-[11px] text-white/40">Pessoa a mais no plantão só como apoio extra. Escalas 5x1, 6x1 e seg-sáb contam nos dois plantões.</p>
+    </div>
+  );
+}
+
 interface DiaResposta {
-  posto: { id: string; nome: string; tipo: string };
+  posto: {
+    id: string;
+    nome: string;
+    tipo: string;
+    limiteNoturnoImpar?: number | null;
+    limiteNoturnoPar?: number | null;
+    noturnos?: { IMPAR: number; PAR: number };
+  };
   data: string;
   podeMarcar: boolean;
   colaboradores: LinhaColaborador[];
@@ -2251,6 +2372,13 @@ export default function ConfirmacaoPosto() {
                     <p className="text-xs text-amber-300 mt-1">
                       {data > hoje ? "Dia futuro: só consulta." : "Só consulta: o supervisor marca até 7 dias para trás."}
                     </p>
+                  )}
+                  {aba === "NOTURNO" && dia.posto.tipo !== "RESERVA" && (
+                    <LimiteNoturno
+                      key={`${dia.posto.id}-${dia.posto.limiteNoturnoImpar}-${dia.posto.limiteNoturnoPar}`}
+                      posto={dia.posto}
+                      onSalvo={recarregar}
+                    />
                   )}
                   {dia.colaboradores.length === 0 && <p className="text-sm text-white/50">Ninguém nesta aba neste dia.</p>}
                   {grupos.map(([area, linhas]) => (
