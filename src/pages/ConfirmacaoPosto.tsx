@@ -1708,7 +1708,11 @@ function JanelaNovoIniciante({
       .then((rs) => {
         const mapa = new Map<string, string>();
         rs.forEach((r) => r.postos.filter((p) => p.tipo !== "RESERVA").forEach((p) => mapa.set(p.id, p.nome)));
-        setPostos([...mapa.entries()].map(([id, n]) => ({ id, nome: n })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+        const normais = [...mapa.entries()].map(([id, n]) => ({ id, nome: n })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+        // Todos os postos, com a Reserva Técnica no topo (11/2026).
+        apiPostos<{ id: string; nome: string }[]>("/reservas-postos")
+          .catch(() => [] as { id: string; nome: string }[])
+          .then((res) => setPostos([...res.map((p) => ({ id: p.id, nome: `🔁 ${p.nome}` })), ...normais]));
       })
       .catch(() => setPostos([]));
   }, [data, postoInicial]);
@@ -1734,7 +1738,7 @@ function JanelaNovoIniciante({
 
   const filtrados = useMemo(() => {
     const termo = normalizarBusca(busca);
-    return (postos ?? []).filter((p) => !termo || normalizarBusca(p.nome).includes(termo)).slice(0, 8);
+    return (postos ?? []).filter((p) => !termo || normalizarBusca(p.nome).includes(termo));
   }, [postos, busca]);
 
   const salvar = async () => {
@@ -2306,9 +2310,20 @@ export default function ConfirmacaoPosto() {
             <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
               Confirmação de posto
             </p>
+            <div className="flex flex-wrap gap-2">
             <Link to="/confirmacao-posto/historico" className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs inline-flex items-center">
               📋 Histórico
             </Link>
+            {ehAdminMaster() && (
+              <Link
+                to="/confirmacao-posto/movimentacoes"
+                className="h-9 px-4 rounded-full border text-xs inline-flex items-center font-semibold"
+                style={{ borderColor: "rgba(251,191,36,0.5)", color: "#fbbf24", background: "rgba(251,191,36,0.08)" }}
+              >
+                🕓 Movimentações (Excel)
+              </Link>
+            )}
+            </div>
           </div>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>Confirme diariamente quem está no posto.</p>
           <AvisoNotificacoes />
