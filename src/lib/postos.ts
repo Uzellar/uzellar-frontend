@@ -6,9 +6,9 @@ import { mensagemErro } from "./mapaRonda";
 export const BASE_POSTOS = `${API_URL}/api/postos`;
 
 export type Aba = "DIURNO" | "LIMPEZA" | "NOTURNO";
-export type Status = "CONFIRMADO" | "FALTA" | "RECOLHIMENTO" | "FOLGA" | "VAGO" | "FERIAS" | "DEMITIDO";
+export type Status = "CONFIRMADO" | "FALTA" | "RECOLHIMENTO" | "FOLGA" | "VAGO" | "FERIAS" | "DEMITIDO" | "TROCA";
 // SEM_COBERTURA só aparece em registros antigos (a tela não oferece mais).
-export type TipoCobertura = "RESERVA" | "FT" | "FREELANCER" | "OUTROS" | "SEM_COBERTURA" | "INICIANTE";
+export type TipoCobertura = "RESERVA" | "FT" | "FREELANCER" | "OUTROS" | "SEM_COBERTURA" | "INICIANTE" | "TROCA";
 
 export const ABAS: { aba: Aba; titulo: string; subtitulo: string }[] = [
   { aba: "DIURNO", titulo: "☀️ Diurno", subtitulo: "Portaria e Zeladoria e Manutenção" },
@@ -30,6 +30,7 @@ export const ROTULO_STATUS: Record<string, string> = {
   VAGO: "Posto vago",
   FERIAS: "Férias",
   DEMITIDO: "Demitido",
+  TROCA: "Troca de plantão",
 };
 
 // Motivo da ida da Reserva Técnica a um posto (11/2026).
@@ -50,6 +51,7 @@ export const ROTULO_COBERTURA: Record<string, string> = {
   OUTROS: "Outros",
   SEM_COBERTURA: "Sem cobertura",
   INICIANTE: "Iniciante",
+  TROCA: "Troca com",
 };
 
 export const REGRAS: { valor: string; rotulo: string; referencia?: string }[] = [
@@ -77,7 +79,7 @@ export function corDoStatus(status?: string | null) {
   if (status === "CONFIRMADO") return CORES_STATUS.verde;
   if (status === "FALTA" || status === "RECOLHIMENTO" || status === "DEMITIDO" || status === "VAGO") return CORES_STATUS.vermelho;
   if (status === "FOLGA") return CORES_STATUS.cinza;
-  if (status === "FERIAS") return CORES_STATUS.amarelo;
+  if (status === "FERIAS" || status === "TROCA") return CORES_STATUS.amarelo;
   return null;
 }
 
