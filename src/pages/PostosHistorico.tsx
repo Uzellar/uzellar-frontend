@@ -331,7 +331,7 @@ export default function PostosHistorico() {
                         {x.cobrindoPostoNome && (
                           <p className="text-xs m-0 mt-1" style={{ color: "#93c5fd" }}>
                             📍 Foi para {x.cobrindoPostoNome} — {ROTULO_MOTIVO_RESERVA[x.cobrindoMotivo ?? ""] ?? x.cobrindoMotivo}
-                            {x.cobrindoNome ? (x.cobrindoMotivo === "APOIO" || x.cobrindoMotivo === "TREINAMENTO" ? `: ${x.cobrindoNome}` : ` de ${x.cobrindoNome}`) : ""}
+                            {x.cobrindoNome ? (x.cobrindoMotivo === "APOIO" || x.cobrindoMotivo === "TREINAMENTO" || x.cobrindoMotivo === "VAGO" ? `: ${x.cobrindoNome}` : ` de ${x.cobrindoNome}`) : ""}
                           </p>
                         )}
                         {(x.coberturaTipo || x.observacao) && (

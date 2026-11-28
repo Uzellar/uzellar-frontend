@@ -24,7 +24,7 @@ import {
 } from "../lib/postos";
 import type { Aba, ApoioExtra, FtOpcao, LinhaColaborador, PostoResumo, ReservaOpcao, Status, TipoCobertura } from "../lib/postos";
 import { ativarPush, estadoPush } from "../lib/anotacoes";
-import { ehAdminMaster } from "../lib/api";
+import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import type { EstadoPush } from "../lib/anotacoes";
 
 // Confirmação de posto operacional (11/2026). O supervisor escolhe a aba
@@ -487,6 +487,7 @@ function JanelaCobertura({
 const MOTIVOS_RESERVA: { valor: string; rotulo: string }[] = [
   { valor: "FALTA", rotulo: "Falta" },
   { valor: "FERIAS", rotulo: "Férias" },
+  { valor: "VAGA", rotulo: "Vaga aberta" },
   { valor: "TREINAMENTO", rotulo: "Treinamento" },
   { valor: "APOIO", rotulo: "Apoio extra" },
 ];
@@ -533,13 +534,15 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
     return (postos ?? []).filter((p) => !termo || normalizarBusca(p.nome).includes(termo)).slice(0, 8);
   }, [postos, busca]);
 
-  const precisaPessoa = motivo === "FALTA" || motivo === "FERIAS";
+  const precisaPessoa = motivo === "FALTA" || motivo === "FERIAS" || motivo === "VAGA";
+  // Vaga aberta lista só as vagas; falta/férias, só as pessoas (11/2026).
+  const opcoes = pessoas === null ? null : pessoas.filter((p) => (motivo === "VAGA" ? p.vaga : !p.vaga));
 
   const salvar = async () => {
     setErro(null);
     if (!destino) return setErro("Escolha o posto para onde foi.");
     if (!motivo) return setErro("Escolha o motivo.");
-    if (precisaPessoa && !substituido) return setErro("Escolha quem a Reserva cobriu.");
+    if (precisaPessoa && !substituido) return setErro(motivo === "VAGA" ? "Escolha a vaga que a Reserva cobriu." : "Escolha quem a Reserva cobriu.");
     if (motivo === "APOIO" && !evento.trim()) return setErro("Informe o evento do apoio extra.");
     setSalvando(true);
     try {
@@ -600,12 +603,15 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
       )}
 
       <Rotulo>Motivo</Rotulo>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {MOTIVOS_RESERVA.map((m) => (
           <button
             key={m.valor}
             type="button"
-            onClick={() => setMotivo(m.valor)}
+            onClick={() => {
+              setMotivo(m.valor);
+              setSubstituido(null);
+            }}
             className={`h-11 rounded-lg text-xs font-semibold border ${motivo === m.valor ? "bg-white/15 border-white/50 text-white" : "border-white/15 text-white/70"}`}
           >
             {m.rotulo}
@@ -615,11 +621,11 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
 
       {precisaPessoa && destino && (
         <>
-          <Rotulo>{motivo === "FERIAS" ? "Quem está de férias?" : "Quem faltou?"}</Rotulo>
+          <Rotulo>{motivo === "VAGA" ? "Qual vaga?" : motivo === "FERIAS" ? "Quem está de férias?" : "Quem faltou?"}</Rotulo>
           <div className="rounded-lg border border-white/10" style={{ maxHeight: 240, overflowY: "auto" }}>
-            {pessoas === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
-            {pessoas?.length === 0 && <p className="text-xs text-white/50 p-3 m-0">Ninguém neste posto neste dia.</p>}
-            {pessoas?.map((p) => {
+            {opcoes === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
+            {opcoes?.length === 0 && <p className="text-xs text-white/50 p-3 m-0">{motivo === "VAGA" ? "Nenhuma vaga em aberto neste posto neste dia." : "Ninguém neste posto neste dia."}</p>}
+            {opcoes?.map((p) => {
               const escolhido = p.id === substituido;
               const ocupado = !!p.registro && !(p.registro.coberturaTipo === "RESERVA" && p.registro.coberturaColaboradorId === linha.id);
               return (
@@ -643,7 +649,7 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
               );
             })}
           </div>
-          {motivo === "FALTA" && <p className="text-[11px] text-white/45 mt-1 mb-0">Vaga em aberto fica registrada como “Posto vago” coberto pela Reserva.</p>}
+          {motivo === "VAGA" && <p className="text-[11px] text-white/45 mt-1 mb-0">A vaga fica registrada como “Posto vago” coberto pela Reserva.</p>}
         </>
       )}
 
@@ -1530,6 +1536,92 @@ function JanelaRemanejar({
 
 // ---------------- cadastrar iniciante ----------------
 
+// ---------------- Novo posto (só Admin Master) ----------------
+
+// Cria um posto vazio ligado a um condomínio (quem tem o condomínio liberado
+// passa a ver). As pessoas entram depois pelo próprio posto (11/2026).
+function JanelaNovoPosto({ onFechar, onCriado }: { onFechar: () => void; onCriado: (id: string) => void }) {
+  const [condominios, setCondominios] = useState<{ id: string; nome: string }[] | null>(null);
+  const [busca, setBusca] = useState("");
+  const [cond, setCond] = useState<{ id: string; nome: string } | null>(null);
+  const [nome, setNome] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/condominios`, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((j: unknown) => {
+        const lista = Array.isArray(j) ? (j as { id: string; nome: string }[]) : [];
+        setCondominios(lista.map((c) => ({ id: c.id, nome: c.nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+      })
+      .catch(() => setCondominios([]));
+  }, []);
+
+  const filtrados = useMemo(() => {
+    const termo = normalizarBusca(busca);
+    return (condominios ?? []).filter((c) => !termo || normalizarBusca(c.nome).includes(termo)).slice(0, 8);
+  }, [condominios, busca]);
+
+  const escolher = (c: { id: string; nome: string }) => {
+    setCond(c);
+    if (!nome.trim()) setNome(c.nome);
+  };
+
+  const salvar = async () => {
+    setErro(null);
+    if (!nome.trim()) return setErro("Informe o nome do posto.");
+    setSalvando(true);
+    try {
+      const r = await apiPostos<{ id: string }>("/postos", {
+        method: "POST",
+        body: JSON.stringify({ nome: nome.trim(), ...(cond ? { condominioId: cond.id } : {}) }),
+      });
+      onCriado(r.id);
+    } catch (e) {
+      setErro((e as Error).message);
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Janela titulo="Novo posto" onFechar={onFechar}>
+      <p className="text-xs text-white/60 m-0">O posto nasce vazio e aparece nas abas Diurno, Limpeza e Noturno até você incluir as pessoas.</p>
+      <Rotulo>Condomínio</Rotulo>
+      {cond ? (
+        <div className="rounded-lg border px-3 py-2 flex items-center justify-between gap-2" style={{ borderColor: "rgba(96,165,250,0.5)", background: "rgba(96,165,250,0.10)" }}>
+          <span className="text-sm text-white font-semibold">{cond.nome}</span>
+          <button type="button" onClick={() => setCond(null)} className="text-[11px] text-white/60 underline shrink-0">
+            Trocar
+          </button>
+        </div>
+      ) : (
+        <>
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar condomínio" className={estiloCampo} />
+          <div className="mt-1 rounded-lg border border-white/10" style={{ maxHeight: 200, overflowY: "auto" }}>
+            {condominios === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
+            {condominios !== null && filtrados.length === 0 && (
+              <p className="text-xs text-white/50 p-3 m-0">Nenhum condomínio encontrado. Cadastre primeiro em Condomínios.</p>
+            )}
+            {filtrados.map((c) => (
+              <button key={c.id} type="button" onClick={() => escolher(c)} className="w-full text-left px-3 py-2 border-b border-white/5 text-sm text-white">
+                {c.nome}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-white/45 mt-1 mb-0">Sem condomínio, só o Admin Master vê o posto (supervisor vê pelos condomínios liberados).</p>
+        </>
+      )}
+      <Rotulo>Nome do posto</Rotulo>
+      <input value={nome} onChange={(e) => setNome(e.target.value)} className={estiloCampo} maxLength={120} placeholder="Ex.: Zingaro" />
+      {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+        {salvando ? "Criando..." : "Criar posto"}
+      </button>
+    </Janela>
+  );
+}
+
 function JanelaNovoIniciante({
   postoInicial,
   aba,
@@ -1737,6 +1829,7 @@ type Acao =
   | { tipo: "remanejar"; linha: LinhaColaborador }
   | { tipo: "novoIniciante"; posto: { id: string; nome: string } | null }
   | { tipo: "cadastro"; linha: LinhaColaborador | null }
+  | { tipo: "novoPosto" }
   | { tipo: "apoio"; posto: { id: string; nome: string } };
 
 function CartaoColaborador({
@@ -1857,7 +1950,7 @@ function CartaoColaborador({
       {reg?.cobrindoPostoNome && (
         <p className="m-0 mt-2 text-xs" style={{ color: "#93c5fd" }}>
           📍 Foi para <b>{reg.cobrindoPostoNome}</b> — {ROTULO_MOTIVO_RESERVA[reg.cobrindoMotivo ?? ""] ?? reg.cobrindoMotivo}
-          {reg.cobrindoNome ? (reg.cobrindoMotivo === "APOIO" || reg.cobrindoMotivo === "TREINAMENTO" ? `: ${reg.cobrindoNome}` : ` de ${reg.cobrindoNome}`) : ""}
+          {reg.cobrindoNome ? (reg.cobrindoMotivo === "APOIO" || reg.cobrindoMotivo === "TREINAMENTO" || reg.cobrindoMotivo === "VAGO" ? `: ${reg.cobrindoNome}` : ` de ${reg.cobrindoNome}`) : ""}
         </p>
       )}
       {reg && (reg.coberturaTipo || reg.observacao) && (
@@ -2045,6 +2138,13 @@ export default function ConfirmacaoPosto() {
     await recarregar();
   };
 
+  const criadoPosto = async (id: string) => {
+    setAcao(null);
+    setBusca("");
+    await carregarPostos();
+    setPostoId(id);
+  };
+
   const postosFiltrados = useMemo(() => {
     const termo = normalizarBusca(busca);
     return (postos ?? []).filter((p) => !termo || normalizarBusca(p.nome).includes(termo));
@@ -2105,6 +2205,13 @@ export default function ConfirmacaoPosto() {
                     className="w-full h-11 rounded-xl border border-dashed border-white/20 text-white/70 text-sm mt-3"
                   >
                     ＋ Cadastrar iniciante neste posto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAcao({ tipo: "cadastro", linha: null })}
+                    className="w-full h-11 rounded-xl border border-dashed border-white/20 text-white/70 text-sm mt-2"
+                  >
+                    ＋ Incluir colaborador neste posto
                   </button>
                   {dia.posto.tipo !== "RESERVA" && (
                     <SecaoApoios
@@ -2210,6 +2317,11 @@ export default function ConfirmacaoPosto() {
               >
                 ＋ Cadastrar iniciante
               </button>
+              {ehAdminMaster() && (
+                <button type="button" onClick={() => setAcao({ tipo: "novoPosto" })} className="w-full h-11 rounded-xl mb-3 text-sm font-bold border border-white/20 text-white/80">
+                  ＋ Novo posto
+                </button>
+              )}
               <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="🔎 Pesquisar condomínio / posto" className={`${estiloCampo} mb-3`} />
               {postos && postos.length > 0 && (
                 <p className="text-xs text-white/50 mt-0 mb-3">
@@ -2224,7 +2336,7 @@ export default function ConfirmacaoPosto() {
               <div className="flex flex-col gap-2">
                 {postosFiltrados.map((p) => {
                   const completo = p.pendentes === 0;
-                  const c = p.vermelhos ? CORES_STATUS.vermelho : completo ? CORES_STATUS.verde : CORES_STATUS.amarelo;
+                  const c = p.total === 0 ? CORES_STATUS.cinza : p.vermelhos ? CORES_STATUS.vermelho : completo ? CORES_STATUS.verde : CORES_STATUS.amarelo;
                   const aberto = p.id === postoId;
                   return (
                     <div
@@ -2245,12 +2357,12 @@ export default function ConfirmacaoPosto() {
                       <span style={{ minWidth: 0 }}>
                         <span className="block text-sm text-white font-semibold break-words">{p.nome}</span>
                         <span className="block text-[11px] text-white/45 mt-0.5">
-                          {p.total} {p.total === 1 ? "pessoa" : "pessoas"} · {p.dePlantao} no plantão
+                          {p.total === 0 ? "Sem colaboradores — abra para incluir" : `${p.total} ${p.total === 1 ? "pessoa" : "pessoas"} · ${p.dePlantao} no plantão`}
                           {p.tipo === "RESERVA" ? " · Reserva Técnica" : ""}
                         </span>
                       </span>
                       <span className="text-[11px] font-bold rounded-full px-2 py-1 shrink-0" style={{ color: c.texto, border: `1px solid ${c.borda}`, background: c.fundo }}>
-                        {completo ? (p.vermelhos ? `✓ ${p.vermelhos} vermelho${p.vermelhos > 1 ? "s" : ""}` : "✓ Completo") : `${p.pendentes} a confirmar`}
+                        {p.total === 0 ? "Vazio" : completo ? (p.vermelhos ? `✓ ${p.vermelhos} vermelho${p.vermelhos > 1 ? "s" : ""}` : "✓ Completo") : `${p.pendentes} a confirmar`}
                       </span>
                       <span
                         aria-hidden="true"
@@ -2289,6 +2401,7 @@ export default function ConfirmacaoPosto() {
         />
       )}
       {acao?.tipo === "novoIniciante" && <JanelaNovoIniciante postoInicial={acao.posto} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
+      {acao?.tipo === "novoPosto" && <JanelaNovoPosto onFechar={fecharAcao} onCriado={criadoPosto} />}
       {acao?.tipo === "cadastro" && postoId && (
         <JanelaCadastro linha={acao.linha} postoId={postoId} ehReserva={dia?.posto.tipo === "RESERVA"} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />
       )}
