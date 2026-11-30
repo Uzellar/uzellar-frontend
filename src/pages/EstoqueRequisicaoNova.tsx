@@ -12,7 +12,9 @@ import {
   estiloCampo,
   estiloCartao,
   lerNumero,
+  formatarMoeda,
   type CatalogoRequisicao,
+  type KitsDoContrato,
   type MotivoRequisicao,
   type RequisicaoDetalhe,
   type Setor,
@@ -29,10 +31,49 @@ interface Linha {
   nome: string;
   uniformeId: string;
   quantidade: string;
+  dica?: string; // item do kit do contrato que originou a linha (11/2026)
 }
 
 let proximaChave = 1;
 const novaLinha = (): Linha => ({ chave: proximaChave++, nome: "", uniformeId: "", quantidade: "1" });
+
+// Kit do contrato (11/2026): liga o item do kit (ex.: "Camiseta Pólo Branca")
+// a um uniforme do estoque só quando a correspondência é clara: todas as
+// palavras do nome mais curto aparecem no outro (pelo menos 2) e não há
+// empate. Se não for claro, a linha fica para o supervisor escolher.
+const IGNORAR = new Set(["de", "da", "do", "em", "com", "c", "e", "ou", "a", "o"]);
+function palavras(t: string) {
+  return t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter((p) => p && !IGNORAR.has(p))
+    .map((p) => (p.startsWith("masc") ? "masc" : p.startsWith("fem") ? "fem" : CORES_KIT[p] ?? p));
+}
+// Cores no masculino; a cor do uniforme do estoque precisa constar no item do kit.
+const CORES_KIT: Record<string, string> = { preta: "preto", branca: "branco", vermelha: "vermelho" };
+const COR = new Set(["preto", "branco", "vermelho", "verde", "cinza", "azul", "marrom"]);
+function uniformeDoKit(item: string, nomes: string[]): string {
+  const a = new Set(palavras(item));
+  let melhor = "";
+  let melhorNota = -1;
+  let empate = false;
+  for (const nome of nomes) {
+    const b = new Set(palavras(nome));
+    const comuns = [...a].filter((p) => b.has(p)).length;
+    if (comuns < Math.min(2, a.size, b.size) || comuns < Math.min(a.size, b.size)) continue;
+    if ([...b].some((p) => COR.has(p) && !a.has(p))) continue;
+    const nota = comuns / Math.max(a.size, b.size);
+    if (nota > melhorNota) {
+      melhor = nome;
+      melhorNota = nota;
+      empate = false;
+    } else if (nota === melhorNota) empate = true;
+  }
+  return empate ? "" : melhor;
+}
 
 // Ordem natural dos tamanhos: PP, P, M, G, GG... e números em ordem crescente.
 const ORDEM_TAMANHOS = ["PP", "P", "M", "G", "GG", "XG", "XGG", "EG", "EGG", "G1", "G2", "G3", "U", "UNICO", "ÚNICO"];
@@ -58,6 +99,8 @@ export default function EstoqueRequisicaoNova() {
   const [observacao, setObservacao] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [kits, setKits] = useState<KitsDoContrato | null>(null);
+  const [funcaoKit, setFuncaoKit] = useState("");
 
   useEffect(() => {
     apiEstoque<CatalogoRequisicao>("GET", "/requisicoes/catalogo")
@@ -91,6 +134,38 @@ export default function EstoqueRequisicaoNova() {
     [porNome],
   );
 
+  // Contrato já cadastrado (nome igual): busca o kit por função dele (11/2026).
+  const contratoExistente = catalogo?.contratos.find((c) => c.nome.trim().toLowerCase() === contratoNome.trim().toLowerCase()) ?? null;
+  const contratoKitId = contratoExistente?.id ?? "";
+  useEffect(() => {
+    setKits(null);
+    setFuncaoKit("");
+    if (!contratoKitId) return;
+    let ativo = true;
+    apiEstoque<KitsDoContrato>("GET", `/kits?contratoId=${encodeURIComponent(contratoKitId)}`)
+      .then((k) => ativo && setKits(k))
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+  }, [contratoKitId]);
+
+  const usarKit = (kitId: string) => {
+    const kit = kits?.kits.find((k) => k.id === kitId);
+    if (!kit) return;
+    const temItens = linhas.some((l) => l.nome || l.uniformeId);
+    if (temItens && !window.confirm("Trocar os uniformes já escolhidos pelos itens do kit desta função?")) return;
+    const nomes = [...porNome.keys()];
+    setFuncaoKit(kitId);
+    setLinhas(
+      kit.itens.map((i) => {
+        const nome = uniformeDoKit(i.item, nomes);
+        const lista = porNome.get(nome) ?? [];
+        return { ...novaLinha(), nome, uniformeId: lista.length === 1 ? lista[0].id : "", quantidade: String(i.quantidade), dica: i.item };
+      }),
+    );
+  };
+
   // Ao digitar o nome de um contrato que já existe, já sugere o setor dele.
   const escolherContrato = (nome: string) => {
     setContratoNome(nome);
@@ -108,10 +183,11 @@ export default function EstoqueRequisicaoNova() {
     if (!colaboradorNome.trim()) return setErro("Informe o nome do colaborador.");
     if (!setor) return setErro("Escolha o setor: Público ou Privado.");
     if (!motivo) return setErro("Escolha o motivo da requisição.");
-    const preenchidas = linhas.filter((l) => l.nome || l.uniformeId);
+    const preenchidas = linhas.filter((l) => l.nome || l.uniformeId || l.dica);
     if (preenchidas.length === 0) return setErro("Adicione pelo menos um uniforme.");
     const itens: { uniformeId: string; quantidade: number }[] = [];
     for (const l of preenchidas) {
+      if (!l.nome) return setErro(`Escolha o uniforme do item do kit "${l.dica ?? ""}" ou remova a linha.`);
       if (!l.uniformeId) return setErro(`Escolha o tamanho de "${l.nome}".`);
       const q = lerNumero(l.quantidade);
       if (!q || !Number.isInteger(q) || q <= 0) return setErro("Cada item precisa de uma quantidade inteira maior que zero.");
@@ -153,6 +229,37 @@ export default function EstoqueRequisicaoNova() {
           <div style={estiloCartao}>
             <p style={{ fontSize: 13, fontWeight: 700, margin: "0 0 10px" }}>1. Contrato, colaborador, setor e motivo</p>
             <CampoContrato rotulo="Nome do contrato" valor={contratoNome} onChange={escolherContrato} contratos={catalogo.contratos} />
+
+            {kits && kits.kits.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <p style={{ fontSize: 12, color: "#8a8a8a", margin: "0 0 6px" }}>
+                  Kit do contrato por função{kits.padrao ? " (padrão do Privado)" : ""} — escolha para preencher os uniformes
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {kits.kits.map((k) => {
+                    const ativo = funcaoKit === k.id;
+                    return (
+                      <button key={k.id} type="button" onClick={() => usarKit(k.id)} style={{
+                        padding: "8px 12px",
+                        borderRadius: 8,
+                        cursor: "pointer",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        textAlign: "left",
+                        border: ativo ? "1px solid #FF3B3B" : "1px solid rgba(255,255,255,0.1)",
+                        background: ativo ? "rgba(255,59,59,0.15)" : "rgba(255,255,255,0.03)",
+                        color: "#fff",
+                      }}>
+                        {k.funcao}
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 500, color: "#8a8a8a" }}>
+                          {k.totalPecas} peças · {formatarMoeda(k.totalValor)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div style={{ marginTop: 12 }}>
               <Campo rotulo="Nome do colaborador">
@@ -219,6 +326,12 @@ export default function EstoqueRequisicaoNova() {
                 const escolhido = tamanhos.find((t) => t.id === l.uniformeId);
                 return (
                   <div key={l.chave} style={{ borderTop: idx ? "1px solid rgba(255,255,255,0.06)" : "none", paddingTop: idx ? 12 : 0 }}>
+                    {l.dica && (
+                      <p style={{ fontSize: 11, color: l.nome ? "#8a8a8a" : "#fbbf24", margin: "0 0 6px" }}>
+                        Kit: {l.dica}
+                        {!l.nome && " — escolha o uniforme correspondente no estoque"}
+                      </p>
+                    )}
                     <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 90px auto", gap: 8, alignItems: "end" }}>
                       <SeletorPesquisa
                         rotulo="Uniforme"
