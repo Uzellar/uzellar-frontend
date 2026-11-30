@@ -53,6 +53,49 @@ interface Dados {
     maisSolicitados: { nome: string; tamanho: string; quantidade: number }[];
     porMotivo: { motivo: string; rotulo: string; quantidade: number }[];
   };
+  // Requisições por setor (11/2026).
+  atendimento?: {
+    porSetor: {
+      setor: Setor;
+      pedidas: number;
+      entregues: number;
+      canceladas: number;
+      tempoMedioDias: number | null;
+      abertas: number;
+      novas: number;
+      separacao: number;
+      aguardando: number;
+      prontas: number;
+    }[];
+  };
+}
+
+// Saídas por contrato de um setor, com "ver todos" (11/2026).
+function PainelContratos({ titulo, lista, cor }: { titulo: string; lista: { id: string; nome: string; quantidade: number; valor: number }[]; cor: string }) {
+  const [todos, setTodos] = useState(false);
+  const mostrados = todos ? lista : lista.slice(0, 10);
+  return (
+    <Painel
+      titulo={`${titulo} (${lista.length})`}
+      extra={
+        lista.length > 10 ? (
+          <button onClick={() => setTodos(!todos)} style={estiloBotaoPequeno}>
+            {todos ? "Ver só os 10 maiores" : "Ver todos"}
+          </button>
+        ) : undefined
+      }
+    >
+      {lista.length === 0 ? (
+        <Vazio />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {mostrados.map((ct) => (
+            <LinhaBarra key={ct.id} rotulo={ct.nome} quantidade={ct.quantidade} maximo={lista[0].quantidade} cor={cor} extra={formatarMoeda(ct.valor)} />
+          ))}
+        </div>
+      )}
+    </Painel>
+  );
 }
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -295,6 +338,49 @@ export default function EstoqueDashboard() {
             </p>
           )}
 
+          {/* Requisições: Público x Privado (11/2026) */}
+          {dados.atendimento && (
+            <Painel titulo="Requisições — Público x Privado">
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ color: "#8a8a8a", textAlign: "left" }}>
+                      <th style={{ padding: "6px 8px", fontWeight: 600 }}></th>
+                      {dados.atendimento.porSetor.map((s) => (
+                        <th key={s.setor} style={{ padding: "6px 8px", fontWeight: 700, textAlign: "right", color: COR_SETOR[s.setor] }}>
+                          {SETOR_LABEL[s.setor]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(
+                      [
+                        ["Pedidas no período", (s) => numero(s.pedidas)],
+                        ["Entregues (completas)", (s) => numero(s.entregues)],
+                        ["Canceladas", (s) => numero(s.canceladas)],
+                        ["Tempo médio até entregar", (s) => (s.tempoMedioDias === null ? "—" : `${s.tempoMedioDias.toLocaleString("pt-BR")} dia(s)`)],
+                        ["Em aberto agora", (s) => numero(s.abertas)],
+                        ["· novas", (s) => numero(s.novas)],
+                        ["· em separação", (s) => numero(s.separacao)],
+                        ["· aguardando reposição", (s) => numero(s.aguardando)],
+                        ["· prontas para retirar", (s) => numero(s.prontas)],
+                      ] as [string, (s: NonNullable<Dados["atendimento"]>["porSetor"][number]) => string][]
+                    ).map(([rotulo, valor]) => (
+                      <tr key={rotulo} style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                        <td style={{ padding: "6px 8px", color: rotulo.startsWith("·") ? "#8a8a8a" : "#ddd" }}>{rotulo}</td>
+                        {dados.atendimento!.porSetor.map((s) => (
+                          <td key={s.setor} style={{ padding: "6px 8px", textAlign: "right" }}>{valor(s)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p style={{ fontSize: 11, color: "#8a8a8a", margin: "6px 0 0" }}>Pedidas, entregues e canceladas: pela data do pedido, no período. Em aberto: situação de agora.</p>
+            </Painel>
+          )}
+
           {/* Entradas x saídas */}
           <Painel
             titulo={`Entradas x saídas ${dados.periodo.agrupamento === "MES" ? "por mês" : "por dia"}`}
@@ -382,24 +468,8 @@ export default function EstoqueDashboard() {
               )}
             </Painel>
 
-            <Painel titulo="Saídas por contrato (top 15)">
-              {dados.consumo.porContrato.length === 0 ? (
-                <Vazio />
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {dados.consumo.porContrato.map((ct) => (
-                    <LinhaBarra
-                      key={ct.id}
-                      rotulo={`${ct.nome} (${SETOR_LABEL[ct.setor]})`}
-                      quantidade={ct.quantidade}
-                      maximo={dados.consumo.porContrato[0].quantidade}
-                      cor={COR_SETOR[ct.setor]}
-                      extra={formatarMoeda(ct.valor)}
-                    />
-                  ))}
-                </div>
-              )}
-            </Painel>
+            <PainelContratos titulo="Saídas por contrato — Público" lista={dados.consumo.porContrato.filter((ct) => ct.setor === "PUBLICO")} cor={COR_SETOR.PUBLICO} />
+            <PainelContratos titulo="Saídas por contrato — Privado" lista={dados.consumo.porContrato.filter((ct) => ct.setor === "PRIVADO")} cor={COR_SETOR.PRIVADO} />
           </div>
 
           {/* Saldo por uniforme e tamanho */}

@@ -4,7 +4,9 @@ import EstoquePagina, { Campo } from "../components/EstoquePagina";
 import { getPerfil, perfilEstaEm } from "../lib/api";
 import {
   ACAO_REQUISICAO_LABEL,
-  COR_STATUS_REQUISICAO,
+  COR_ETAPA,
+  ETAPA_LABEL_UMA,
+  etapaDe,
   SETOR_LABEL,
   MOTIVO_REQUISICAO_LABEL,
   STATUS_ABERTOS,
@@ -37,6 +39,7 @@ export default function EstoqueRequisicaoDetalhe() {
   const [qtds, setQtds] = useState<Record<string, string>>({});
   const [data, setData] = useState(hojeISO());
   const [obsEntrega, setObsEntrega] = useState("");
+  const [retiradoPor, setRetiradoPor] = useState("");
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -74,6 +77,7 @@ export default function EstoqueRequisicaoDetalhe() {
       setCancelando(false);
       setMotivo("");
       setObsEntrega("");
+      setRetiradoPor("");
     } catch (e: any) {
       setErro(e.message);
     } finally {
@@ -113,8 +117,9 @@ export default function EstoqueRequisicaoDetalhe() {
       if (q > 0) itens.push({ itemId: i.id, quantidade: q });
     }
     if (itens.length === 0) return setErro("Informe a quantidade entregue de pelo menos um item.");
+    if (!retiradoPor.trim()) return setErro("Informe quem retirou no estoque.");
     executar(
-      () => apiEstoque("POST", `/requisicoes/${r.id}/entrega`, { itens, data, observacao: obsEntrega.trim() || undefined }),
+      () => apiEstoque("POST", `/requisicoes/${r.id}/entrega`, { itens, data, retiradoPor: retiradoPor.trim(), observacao: obsEntrega.trim() || undefined }),
       "Entrega registrada. O estoque foi baixado.",
     );
   };
@@ -129,7 +134,7 @@ export default function EstoqueRequisicaoDetalhe() {
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={estiloCartao}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={estiloSelo(COR_STATUS_REQUISICAO[r.status])}>{STATUS_REQUISICAO_LABEL[r.status]}</span>
+            <span style={estiloSelo(COR_ETAPA[etapaDe(r)])}>{ETAPA_LABEL_UMA[etapaDe(r)]}</span>
             <span style={{ fontSize: 13 }}>
               {r.contrato.nome}{r.contrato.codigo ? ` (${r.contrato.codigo})` : ""} · Setor {SETOR_LABEL[r.setor]}
               {r.motivo && ` · Motivo: ${MOTIVO_REQUISICAO_LABEL[r.motivo]}`}
@@ -143,7 +148,16 @@ export default function EstoqueRequisicaoDetalhe() {
           </p>
           {r.observacao && <p style={{ fontSize: 12, color: "#ccc", margin: "6px 0 0" }}>Obs.: {r.observacao}</p>}
           {r.motivoCancelamento && <p style={{ fontSize: 12, color: "#f87171", margin: "6px 0 0" }}>Motivo do cancelamento: {r.motivoCancelamento}</p>}
+          {r.retiradoPorNome && <p style={{ fontSize: 12, color: "#ccc", margin: "6px 0 0" }}>Retirado por: {r.retiradoPorNome}</p>}
         </div>
+
+        {/* Pronta para retirar (11/2026) */}
+        {aberta && r.prontaEm && (
+          <div style={{ ...estiloCartao, border: "1px solid rgba(34,197,94,0.4)", background: "rgba(34,197,94,0.08)" }}>
+            <p style={{ fontSize: 14, fontWeight: 700, color: "#22c55e", margin: 0 }}>📦 Pronta para retirar no estoque</p>
+            <p style={{ fontSize: 12, color: "#ccc", margin: "4px 0 0" }}>Separada em {formatarDataHora(r.prontaEm)}.{equipe ? " Na retirada, registre a entrega abaixo com o nome de quem retirou." : ""}</p>
+          </div>
+        )}
 
         {/* Itens (com campos de entrega para o estoque) */}
         <div style={estiloCartao}>
@@ -192,6 +206,9 @@ export default function EstoqueRequisicaoDetalhe() {
                 <Campo rotulo="Data da entrega">
                   <input type="date" value={data} max={hojeISO()} onChange={(e) => setData(e.target.value)} style={estiloCampo} />
                 </Campo>
+                <Campo rotulo="Quem retirou *">
+                  <input value={retiradoPor} onChange={(e) => setRetiradoPor(e.target.value)} placeholder="Nome de quem retirou" maxLength={150} style={estiloCampo} />
+                </Campo>
                 <Campo rotulo="Observação da entrega">
                   <input value={obsEntrega} onChange={(e) => setObsEntrega(e.target.value)} placeholder="Opcional" style={estiloCampo} />
                 </Campo>
@@ -220,6 +237,15 @@ export default function EstoqueRequisicaoDetalhe() {
                   style={estiloBotaoPequeno}
                 >
                   Iniciar separação
+                </button>
+              )}
+              {equipe && !r.prontaEm && (
+                <button
+                  onClick={() => executar(() => apiEstoque("POST", `/requisicoes/${r.id}/pronta`, {}), "Marcada como pronta para retirar. Quem pediu recebe um aviso no celular.")}
+                  disabled={ocupado}
+                  style={{ ...estiloBotaoPequeno, color: "#22c55e", borderColor: "rgba(34,197,94,0.4)" }}
+                >
+                  📦 Separada — pronta para retirar
                 </button>
               )}
               {equipe && ["PENDENTE", "EM_SEPARACAO", "PARCIALMENTE_ATENDIDA"].includes(r.status) && (
