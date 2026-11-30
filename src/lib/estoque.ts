@@ -245,7 +245,36 @@ export const COR_STATUS_REQUISICAO: Record<StatusRequisicao, string> = {
 
 export const STATUS_ABERTOS: StatusRequisicao[] = ["PENDENTE", "EM_SEPARACAO", "PARCIALMENTE_ATENDIDA", "AGUARDANDO_REPOSICAO"];
 
+// Etapa da requisição no quadro (11/2026): calculada no servidor a partir do
+// status e de "pronta para retirar".
+export type EtapaRequisicao = "NOVA" | "SEPARACAO" | "AGUARDANDO" | "PRONTA" | "ENTREGUE" | "CANCELADA";
+export const ETAPA_LABEL: Record<EtapaRequisicao, string> = {
+  NOVA: "Novas",
+  SEPARACAO: "Em separação",
+  AGUARDANDO: "Aguardando reposição",
+  PRONTA: "Prontas para retirar",
+  ENTREGUE: "Entregues",
+  CANCELADA: "Canceladas",
+};
+export const ETAPA_LABEL_UMA: Record<EtapaRequisicao, string> = {
+  NOVA: "Nova",
+  SEPARACAO: "Em separação",
+  AGUARDANDO: "Aguardando reposição",
+  PRONTA: "Pronta para retirar",
+  ENTREGUE: "Entregue",
+  CANCELADA: "Cancelada",
+};
+export const COR_ETAPA: Record<EtapaRequisicao, string> = {
+  NOVA: "#60a5fa",
+  SEPARACAO: "#f59e0b",
+  AGUARDANDO: "#f87171",
+  PRONTA: "#22c55e",
+  ENTREGUE: "#8a8a8a",
+  CANCELADA: "#666666",
+};
+
 export const ACAO_REQUISICAO_LABEL: Record<string, string> = {
+  PRONTA: "Separada — pronta para retirar",
   CRIADA: "Requisição criada",
   SEPARACAO: "Separação iniciada",
   ENTREGA: "Entrega registrada",
@@ -290,6 +319,9 @@ export interface Requisicao {
   totalSolicitado: number;
   totalEntregue: number;
   podeEntregarAgora: boolean;
+  prontaEm?: string | null; // separada e pronta para retirar (11/2026)
+  retiradoPorNome?: string | null; // quem retirou no estoque (11/2026)
+  etapa?: EtapaRequisicao;
 }
 
 export interface RequisicaoDetalhe extends Requisicao {
@@ -346,4 +378,15 @@ export interface KitsDoContrato {
   contrato: { id: string; nome: string; setor: Setor };
   padrao: boolean;
   kits: KitUniforme[];
+}
+
+// Etapa da requisição (usa a do servidor; calcula aqui se não vier).
+export function etapaDe(r: Pick<Requisicao, "status" | "prontaEm" | "etapa">): EtapaRequisicao {
+  if (r.etapa) return r.etapa;
+  if (r.status === "CONCLUIDA") return "ENTREGUE";
+  if (r.status === "CANCELADA") return "CANCELADA";
+  if (r.prontaEm) return "PRONTA";
+  if (r.status === "AGUARDANDO_REPOSICAO") return "AGUARDANDO";
+  if (r.status === "PENDENTE") return "NOVA";
+  return "SEPARACAO";
 }
