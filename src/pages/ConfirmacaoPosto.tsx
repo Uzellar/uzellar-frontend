@@ -1274,9 +1274,23 @@ function JanelaCadastro({
     });
   };
 
-  const retirarDoPosto = () => {
+  // Excluir do posto: Admin Master direto; supervisor vira pedido para o Master (11/2026).
+  const retirarDoPosto = async () => {
     if (!linha) return;
-    enviar(`/colaboradores/${linha.id}/remover`, "POST", { ultimoDia, ...(motivo.trim() ? { motivo: motivo.trim() } : {}) });
+    if (!ehAdminMaster() && !motivo.trim()) return setErro("Informe o motivo para o Admin Master avaliar.");
+    setErro(null);
+    setSalvando(true);
+    try {
+      const r = await apiPostos<{ pendente?: boolean }>(`/colaboradores/${linha.id}/remover`, {
+        method: "POST",
+        body: JSON.stringify({ ultimoDia, ...(motivo.trim() ? { motivo: motivo.trim() } : {}) }),
+      });
+      if (r?.pendente) alert("Pedido de exclusão enviado. A pessoa só sai do posto depois que o Admin Master autorizar.");
+      onSalvo();
+    } catch (e) {
+      setErro((e as Error).message);
+      setSalvando(false);
+    }
   };
 
   return (
@@ -1333,7 +1347,7 @@ function JanelaCadastro({
           </button>
           {linha && (
             <button type="button" onClick={() => setRetirar(true)} className="w-full h-10 mt-2 text-xs text-white/50 underline">
-              Retirar do posto sem substituto
+              {ehAdminMaster() ? "🗑 Excluir do posto" : "🗑 Pedir exclusão do posto ao Admin Master"}
             </button>
           )}
           {linha && (!ehReserva || (linha.remanejadoDe && !linha.remanejadoDe.reserva)) && (
@@ -1359,14 +1373,15 @@ function JanelaCadastro({
         <>
           <p className="text-xs text-white/60 m-0">
             Use só quando o posto for reduzido. Para trocar a pessoa, use o botão <b>Recolhimento</b>.
+            {!ehAdminMaster() && " O pedido vai para o Admin Master autorizar; a pessoa só sai do posto depois da autorização."}
           </p>
           <Rotulo>Último dia no posto</Rotulo>
           <input type="date" value={ultimoDia} onChange={(e) => setUltimoDia(e.target.value)} className={estiloCampo} style={{ colorScheme: "dark" }} />
-          <Rotulo>Motivo (opcional)</Rotulo>
+          <Rotulo>{ehAdminMaster() ? "Motivo (opcional)" : "Motivo (obrigatório)"}</Rotulo>
           <input value={motivo} onChange={(e) => setMotivo(e.target.value)} className={estiloCampo} maxLength={300} />
           {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
           <button type="button" disabled={salvando} onClick={retirarDoPosto} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
-            {salvando ? "Salvando..." : "Retirar do posto"}
+            {salvando ? "Salvando..." : ehAdminMaster() ? "Excluir do posto" : "Enviar pedido ao Admin Master"}
           </button>
           <button type="button" onClick={() => setRetirar(false)} className="w-full h-10 mt-2 text-xs text-white/50 underline">
             Voltar
@@ -1709,6 +1724,139 @@ function JanelaTroca({
       <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Registrar troca"}
       </button>
+    </Janela>
+  );
+}
+
+// ---------------- Pedidos de exclusão (Admin Master) ----------------
+
+interface PedidoExclusao {
+  id: string;
+  colaboradorNome: string;
+  postoNome: string;
+  ultimoDia: string;
+  motivo: string;
+  status: string;
+  solicitadoPorNome: string;
+  criadoEm: string;
+  decididoPorNome: string | null;
+  decididoEm: string | null;
+  resposta: string | null;
+}
+
+// Supervisor pede para excluir alguém do posto; o Admin Master autoriza ou
+// recusa aqui. Só depois de autorizado a pessoa sai do posto (11/2026).
+function JanelaExclusoes({ onFechar, onMudou }: { onFechar: () => void; onMudou: () => void }) {
+  const [ver, setVer] = useState<"PENDENTE" | "TODOS">("PENDENTE");
+  const [lista, setLista] = useState<PedidoExclusao[] | null>(null);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [recusando, setRecusando] = useState<string | null>(null);
+  const [resposta, setResposta] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+
+  const carregar = useCallback(() => {
+    setLista(null);
+    apiPostos<PedidoExclusao[]>(`/exclusoes${ver === "PENDENTE" ? "?status=PENDENTE" : ""}`)
+      .then(setLista)
+      .catch((e) => {
+        setErro((e as Error).message);
+        setLista([]);
+      });
+  }, [ver]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const decidir = async (id: string, aprovar: boolean) => {
+    setErro(null);
+    setOcupado(id);
+    try {
+      await apiPostos(`/exclusoes/${id}/${aprovar ? "aprovar" : "recusar"}`, {
+        method: "POST",
+        body: JSON.stringify(aprovar ? {} : resposta.trim() ? { resposta: resposta.trim() } : {}),
+      });
+      setRecusando(null);
+      setResposta("");
+      carregar();
+      onMudou();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const rotuloStatus: Record<string, string> = { PENDENTE: "Aguardando", APROVADA: "Autorizada", RECUSADA: "Recusada" };
+
+  return (
+    <Janela titulo="Pedidos de exclusão" onFechar={onFechar}>
+      <div className="flex gap-2 mb-3">
+        {(["PENDENTE", "TODOS"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setVer(v)}
+            className={`h-9 px-4 rounded-full text-xs font-semibold border ${ver === v ? "bg-white/15 border-white/50 text-white" : "border-white/15 text-white/70"}`}
+          >
+            {v === "PENDENTE" ? "Aguardando" : "Todos"}
+          </button>
+        ))}
+      </div>
+      {erro && <p className="text-sm text-red-400 mt-0">{erro}</p>}
+      {lista === null && <p className="text-xs text-white/50 m-0">Carregando...</p>}
+      {lista?.length === 0 && <p className="text-xs text-white/50 m-0">Nenhum pedido.</p>}
+      <div className="flex flex-col gap-2">
+        {lista?.map((p) => (
+          <div key={p.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+            <p className="m-0 text-sm text-white font-semibold">{p.colaboradorNome}</p>
+            <p className="m-0 text-[11px] text-white/55">
+              {p.postoNome} · último dia {dataBr(p.ultimoDia)}
+            </p>
+            <p className="m-0 mt-1 text-xs text-white/80">Motivo: {p.motivo}</p>
+            <p className="m-0 mt-1 text-[11px] text-white/45">
+              Pedido por {p.solicitadoPorNome} em {dataHoraBr(p.criadoEm)}
+              {p.status !== "PENDENTE" ? ` · ${rotuloStatus[p.status] ?? p.status} por ${p.decididoPorNome ?? "—"} em ${dataHoraBr(p.decididoEm)}` : ""}
+              {p.resposta ? ` · ${p.resposta}` : ""}
+            </p>
+            {p.status === "PENDENTE" && recusando !== p.id && (
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <button
+                  type="button"
+                  disabled={!!ocupado}
+                  onClick={() => decidir(p.id, true)}
+                  className="h-10 rounded-lg text-xs font-bold"
+                  style={{ background: CORES_STATUS.verde.fundo, border: `1px solid ${CORES_STATUS.verde.borda}`, color: CORES_STATUS.verde.texto }}
+                >
+                  {ocupado === p.id ? "..." : "✅ Autorizar exclusão"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!!ocupado}
+                  onClick={() => setRecusando(p.id)}
+                  className="h-10 rounded-lg text-xs font-bold"
+                  style={{ background: CORES_STATUS.vermelho.fundo, border: `1px solid ${CORES_STATUS.vermelho.borda}`, color: CORES_STATUS.vermelho.texto }}
+                >
+                  ❌ Recusar
+                </button>
+              </div>
+            )}
+            {recusando === p.id && (
+              <div className="mt-2">
+                <input value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="Motivo da recusa (opcional)" className={estiloCampo} maxLength={300} />
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  <button type="button" disabled={!!ocupado} onClick={() => decidir(p.id, false)} className="h-10 rounded-full text-white text-xs font-bold" style={{ background: CORES.vermelho }}>
+                    {ocupado === p.id ? "..." : "Confirmar recusa"}
+                  </button>
+                  <button type="button" onClick={() => setRecusando(null)} className="h-10 text-white/60 text-xs underline">
+                    Voltar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </Janela>
   );
 }
@@ -2158,6 +2306,12 @@ function CartaoColaborador({
           </span>
         </p>
       )}
+      {linha.exclusaoPendente && (
+        <p className="m-0 mt-2 text-[11px]" style={{ color: "#ff6b6b" }}>
+          🗑 Exclusão pedida por {linha.exclusaoPendente.solicitadoPorNome} (último dia {dataBr(linha.exclusaoPendente.ultimoDia)}) — aguardando o Admin Master
+          <span className="block text-white/45">Motivo: {linha.exclusaoPendente.motivo}</span>
+        </p>
+      )}
       {linha.remanejadoPara && (
         <p className="m-0 mt-2 text-[11px]" style={{ color: "#93c5fd" }}>
           🔀 Remanejado(a) para {linha.remanejadoPara.posto} a partir de {dataBr(linha.remanejadoPara.inicio)}
@@ -2354,6 +2508,18 @@ export default function ConfirmacaoPosto() {
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [acao, setAcao] = useState<Acao | null>(null);
+  // Pedidos de exclusão aguardando o Admin Master (11/2026).
+  const [verExclusoes, setVerExclusoes] = useState(false);
+  const [exclusoesPendentes, setExclusoesPendentes] = useState(0);
+  const contarExclusoes = useCallback(() => {
+    if (!ehAdminMaster()) return;
+    apiPostos<{ id: string }[]>("/exclusoes?status=PENDENTE")
+      .then((l) => setExclusoesPendentes(l.length))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    contarExclusoes();
+  }, [contarExclusoes]);
   const hoje = hojeBrasilia();
 
   const setAba = (a: Aba) => {
@@ -2581,6 +2747,16 @@ export default function ConfirmacaoPosto() {
                 🕓 Movimentações (Excel)
               </Link>
             )}
+            {ehAdminMaster() && (
+              <button
+                type="button"
+                onClick={() => setVerExclusoes(true)}
+                className="h-9 px-4 rounded-full border text-xs inline-flex items-center font-semibold"
+                style={{ borderColor: exclusoesPendentes ? "rgba(255,59,59,0.6)" : "rgba(255,255,255,0.15)", color: exclusoesPendentes ? "#ff6b6b" : "rgba(255,255,255,0.8)" }}
+              >
+                🗑 Exclusões{exclusoesPendentes ? ` (${exclusoesPendentes})` : ""}
+              </button>
+            )}
             </div>
           </div>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>Confirme diariamente quem está no posto.</p>
@@ -2744,6 +2920,15 @@ export default function ConfirmacaoPosto() {
       )}
       {acao?.tipo === "novoIniciante" && <JanelaNovoIniciante postoInicial={acao.posto} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "novoPosto" && <JanelaNovoPosto onFechar={fecharAcao} onCriado={criadoPosto} />}
+      {verExclusoes && (
+        <JanelaExclusoes
+          onFechar={() => setVerExclusoes(false)}
+          onMudou={() => {
+            contarExclusoes();
+            recarregar();
+          }}
+        />
+      )}
       {acao?.tipo === "troca" && (
         <JanelaTroca linha={acao.linha} reserva={dia?.posto.tipo === "RESERVA"} postoId={postoId ?? ""} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />
       )}
