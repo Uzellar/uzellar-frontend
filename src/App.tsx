@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { getToken, ehAdminMaster, perfilEstaEm, guardarRetorno } from "./lib/api";
+import { API_URL, authHeaders, getToken, getPerfil, getSetor, setSetor, ehAdminMaster, ehSupervisorPublico, perfilEstaEm, guardarRetorno } from "./lib/api";
 import Login from "./pages/Login";
 import SolicitacaoForm from "./pages/SolicitacaoForm";
 import Dashboard from "./pages/Dashboard";
@@ -53,6 +54,7 @@ function RotaProtegida({ children }: { children: JSX.Element }) {
 // visitas; Responsável pelo estoque no estoque; os demais no dashboard
 // dos condôminos.
 function TelaInicial() {
+  if (ehSupervisorPublico()) return <Navigate to="/estoque/requisicoes" replace />;
   if (perfilEstaEm("ESTOQUE")) return <Navigate to="/estoque/uniformes" replace />;
   if (perfilEstaEm("ADMIN_MASTER", "SUPERVISOR")) return <Navigate to="/dashboard-supervisao" replace />;
   return <Navigate to="/dashboard-condominios" replace />;
@@ -85,6 +87,33 @@ function RotaVisita({ children }: { children: JSX.Element }) {
   return children;
 }
 
+// Supervisor do setor PÚBLICO (11/2026): só as requisições de uniforme.
+// Qualquer outra tela leva para as requisições (o servidor também recusa).
+// Também confere o setor atual no servidor ao abrir o app (o Master pode
+// ter mudado o setor depois do login) e recarrega se mudou.
+const ROTAS_SUPERVISOR_PUBLICO = ["/estoque/requisicoes", "/trocar-senha", "/login", "/atender/"];
+function TravaSetorPublico() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!getToken() || getPerfil() !== "SUPERVISOR") return;
+    fetch(`${API_URL}/api/estoque/requisicoes/catalogo`, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => {
+        if (!c) return;
+        const atual = c.meuSetor ?? "";
+        if (atual !== (getSetor() ?? "")) {
+          setSetor(atual);
+          window.location.reload();
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+  if (ehSupervisorPublico() && !ROTAS_SUPERVISOR_PUBLICO.some((r) => pathname.startsWith(r))) {
+    return <Navigate to="/estoque/requisicoes" replace />;
+  }
+  return null;
+}
+
 const PERFIS_ESTOQUE = ["ADMIN_MASTER", "ESTOQUE"];
 // Requisições: o Supervisor também acessa (só as próprias).
 const PERFIS_REQUISICOES = ["ADMIN_MASTER", "ESTOQUE", "SUPERVISOR"];
@@ -94,6 +123,7 @@ export default function App() {
     <HashRouter>
       {/* Localização da equipe: envia a posição do supervisor com o app aberto */}
       <RastreioLocalizacao />
+      <TravaSetorPublico />
       <Routes>
         {/* Pública — sem login, é o que o morador usa */}
         <Route path="/atender/:condominioId" element={<SolicitacaoForm />} />
