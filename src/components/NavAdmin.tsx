@@ -59,6 +59,7 @@ const GRUPOS_ADMIN: Grupo[] = [
       { rota: "/estoque/relatorios", rotulo: "Relatórios do estoque" },
       { rota: "/estoque/fornecedores", rotulo: "Fornecedores" },
       { rota: "/estoque/contratos", rotulo: "Contratos" },
+      { rota: "/estoque/kits", rotulo: "Kits por contrato" },
     ],
   },
   {
