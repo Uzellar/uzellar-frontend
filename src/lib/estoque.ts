@@ -314,3 +314,36 @@ export interface RequisicaoDetalhe extends Requisicao {
     uniforme: { nome: string; tamanho: string };
   }[];
 }
+
+// ---------------- Kits por contrato e função (11/2026) ----------------
+
+export interface ItemKit {
+  id: string;
+  item: string;
+  quantidade: number;
+  valorUnitario: number | null;
+  subtotal: number | null;
+  observacao: string | null;
+  ordem: number;
+}
+
+export interface KitUniforme {
+  id: string;
+  contratoId: string | null; // vazio = kit padrão do setor (Privado)
+  setor: Setor;
+  funcao: string;
+  ordem: number;
+  ativo: boolean;
+  itens: ItemKit[];
+  totalPecas: number;
+  totalValor: number;
+  itensSemValor: number;
+}
+
+// GET /kits?contratoId= : kits do contrato; contrato privado sem kit
+// próprio recebe os kits padrão do Privado (padrao = true).
+export interface KitsDoContrato {
+  contrato: { id: string; nome: string; setor: Setor };
+  padrao: boolean;
+  kits: KitUniforme[];
+}
