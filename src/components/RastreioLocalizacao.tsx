@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { API_URL, authHeaders, getPerfil, getToken } from "../lib/api";
+import { API_URL, authHeaders, ehSupervisorPublico, getPerfil, getToken } from "../lib/api";
 
 // Localização da equipe (11/2026): no app do SUPERVISOR (celular
 // corporativo), enquanto o Uzellar está aberto, envia a posição a cada
@@ -10,7 +10,8 @@ const INTERVALO_ENVIO_MS = 60 * 1000;
 const BASE = `${API_URL}/api/localizacao`;
 
 function ehSupervisorLogado() {
-  return !!getToken() && getPerfil() === "SUPERVISOR";
+  // Supervisor do setor público só faz requisições de uniforme: sem localização.
+  return !!getToken() && getPerfil() === "SUPERVISOR" && !ehSupervisorPublico();
 }
 
 export default function RastreioLocalizacao() {

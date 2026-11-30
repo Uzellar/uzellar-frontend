@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoUlrik from "../assets/ulrik-logo.png";
 import { CORES, FONTES } from "../theme";
-import { ehAdminMaster, perfilEstaEm, limparToken } from "../lib/api";
+import { ehAdminMaster, ehSupervisorPublico, perfilEstaEm, limparToken } from "../lib/api";
 
 interface Item {
   rota: string;
@@ -127,8 +127,14 @@ const GRUPOS_BASICOS: Grupo[] = [
   },
 ];
 
+// Supervisor do setor público: só as requisições de uniforme (11/2026).
+const GRUPOS_SUPERVISOR_PUBLICO: Grupo[] = [
+  { titulo: "Estoque de uniformes", itens: [{ rota: "/estoque/requisicoes", rotulo: "Requisições de uniforme" }] },
+];
+
 function gruposPorPerfil(): Grupo[] {
   if (ehAdminMaster()) return GRUPOS_ADMIN;
+  if (ehSupervisorPublico()) return GRUPOS_SUPERVISOR_PUBLICO;
   if (perfilEstaEm("SUPERVISOR")) return GRUPOS_SUPERVISOR;
   if (perfilEstaEm("ESTOQUE")) return GRUPOS_ESTOQUE;
   return GRUPOS_BASICOS;
