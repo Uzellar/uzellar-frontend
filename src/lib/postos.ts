@@ -119,6 +119,8 @@ export interface LinhaColaborador {
   // Remanejamento: de onde veio (no posto novo) / para onde vai (no posto atual).
   remanejadoDe?: { inicio: string; posto: string; reserva: boolean; usuarioNome: string | null; criadoEm: string } | null;
   remanejadoPara?: { inicio: string; posto: string; usuarioNome: string | null; criadoEm: string } | null;
+  // Pedido de exclusão aguardando o Admin Master (11/2026).
+  exclusaoPendente?: { id: string; ultimoDia: string; motivo: string; solicitadoPorNome: string } | null;
 }
 
 export interface PostoResumo {
