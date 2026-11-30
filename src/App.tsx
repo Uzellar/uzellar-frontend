@@ -18,6 +18,7 @@ import EstoqueUniformes from "./pages/EstoqueUniformes";
 import EstoqueMovimentar from "./pages/EstoqueMovimentar";
 import EstoqueHistorico from "./pages/EstoqueHistorico";
 import EstoqueCadastros from "./pages/EstoqueCadastros";
+import EstoqueKits from "./pages/EstoqueKits";
 import EstoqueRequisicoes from "./pages/EstoqueRequisicoes";
 import EstoqueRequisicaoNova from "./pages/EstoqueRequisicaoNova";
 import EstoqueRequisicaoDetalhe from "./pages/EstoqueRequisicaoDetalhe";
@@ -330,6 +331,14 @@ export default function App() {
           element={
             <RotaComPerfil perfis={PERFIS_ESTOQUE}>
               <EstoqueRelatorios />
+            </RotaComPerfil>
+          }
+        />
+        <Route
+          path="/estoque/kits"
+          element={
+            <RotaComPerfil perfis={PERFIS_ESTOQUE}>
+              <EstoqueKits />
             </RotaComPerfil>
           }
         />
