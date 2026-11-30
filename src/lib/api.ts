@@ -34,10 +34,25 @@ export function perfilEstaEm(...perfis: string[]): boolean {
   return atual !== null && perfis.includes(atual);
 }
 
+// Setor do usuário (PUBLICO | PRIVADO | ""), 11/2026. O Supervisor do setor
+// PÚBLICO só acessa as requisições de uniforme (o servidor também trava).
+export function getSetor(): string | null {
+  return localStorage.getItem('uzellar_setor');
+}
+
+export function setSetor(setor: string) {
+  localStorage.setItem('uzellar_setor', setor);
+}
+
+export function ehSupervisorPublico(): boolean {
+  return getPerfil() === 'SUPERVISOR' && getSetor() === 'PUBLICO';
+}
+
 export function limparToken() {
   localStorage.removeItem('uzellar_token');
   localStorage.removeItem('uzellar_perfil');
   localStorage.removeItem('uzellar_nome');
+  localStorage.removeItem('uzellar_setor');
 }
 
 // Visita com login (10/11/2026): quem abre o QR Code impresso sem estar
