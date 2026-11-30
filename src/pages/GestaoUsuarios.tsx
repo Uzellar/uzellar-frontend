@@ -28,7 +28,10 @@ const PERFIL_LABEL: Record<Perfil, string> = {
 const PERFIS_CRIAVEIS: Perfil[] = ["ADMIN_MASTER", "SUPERVISOR", "ESTOQUE"];
 
 // Master e Responsável pelo estoque não ficam presos a condomínios.
-const perfilUsaCondominios = (p: Perfil) => p !== "ADMIN_MASTER" && p !== "ESTOQUE";
+// Supervisor do setor PÚBLICO também não: ele só faz requisições de
+// uniforme (11/2026) — o acesso fica travado no servidor.
+const perfilUsaCondominios = (p: Perfil, setor?: Setor | null) =>
+  p !== "ADMIN_MASTER" && p !== "ESTOQUE" && !(p === "SUPERVISOR" && setor === "PUBLICO");
 
 // Setor (público/privado) usado pelo Estoque de uniformes. Fica numa
 // rota do módulo de estoque; se ela não responder, a tela funciona
@@ -121,7 +124,7 @@ export default function GestaoUsuarios() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const precisaCondominio = perfilUsaCondominios(perfil);
+  const precisaCondominio = perfilUsaCondominios(perfil, setor);
   const podeSalvar = nome.trim() && email.trim() && senha.length >= 8 && (!precisaCondominio || condominioIds.length > 0);
 
   const criarUsuario = async () => {
@@ -266,6 +269,10 @@ export default function GestaoUsuarios() {
               </>
             )}
 
+            {perfil === "SUPERVISOR" && setor === "PUBLICO" && (
+              <p style={{ fontSize: 12, color: "#8a8a8a", margin: "0 0 12px" }}>Supervisor do setor público: acessa só as requisições de uniforme (sem condomínios, visitas, solicitações, mapa de ronda ou confirmação de posto).</p>
+            )}
+
             {setores !== null && <EscolhaSetor valor={setor} onChange={setSetor} />}
 
             {erro && <p style={{ fontSize: 12, color: "#f87171", margin: "0 0 10px" }}>{erro}</p>}
@@ -353,7 +360,7 @@ function CartaoUsuario({
   // Mostra os perfis que podem ser criados + o perfil atual (caso seja
   // um perfil antigo), pra não trocar o perfil de alguém sem querer.
   const perfisDisponiveis = PERFIS_CRIAVEIS.includes(u.perfil) ? PERFIS_CRIAVEIS : [...PERFIS_CRIAVEIS, u.perfil];
-  const precisaCondominio = perfilUsaCondominios(perfil);
+  const precisaCondominio = perfilUsaCondominios(perfil, setor);
   const podeSalvar =
     nome.trim() && email.trim() && (!novaSenha || novaSenha.length >= 8) && (!precisaCondominio || condominioIds.length > 0);
 
@@ -513,7 +520,11 @@ function CartaoUsuario({
             </>
           ) : (
             <p style={{ fontSize: 12, color: "#8a8a8a", margin: "0 0 12px" }}>
-              {perfil === "ESTOQUE" ? "O Responsável pelo estoque acessa só o Estoque de uniformes." : "O Administrador master acessa todos os condomínios."}
+              {perfil === "ESTOQUE"
+                ? "O Responsável pelo estoque acessa só o Estoque de uniformes."
+                : perfil === "SUPERVISOR"
+                  ? "Supervisor do setor público: acessa só as requisições de uniforme (sem condomínios, visitas, solicitações, mapa de ronda ou confirmação de posto)."
+                  : "O Administrador master acessa todos os condomínios."}
             </p>
           )}
 

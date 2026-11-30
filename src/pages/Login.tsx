@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_URL, setToken, setPerfil, pegarRetorno } from "../lib/api";
+import { API_URL, setToken, setPerfil, setSetor, pegarRetorno } from "../lib/api";
 import logoUlrik from "../assets/ulrik-logo.png";
 import { CORES, FONTES, estiloCartaoVidro, estiloBotaoPrimario, estiloBadge } from "../theme";
 
@@ -24,6 +24,12 @@ export default function Login() {
       const dados = await resposta.json();
       setToken(dados.token);
       setPerfil(dados.usuario?.perfil ?? "");
+      setSetor(dados.usuario?.setor ?? "");
+      // Supervisor do setor público: só requisições de uniforme (11/2026).
+      if (dados.usuario?.perfil === "SUPERVISOR" && dados.usuario?.setor === "PUBLICO") {
+        navigate("/estoque/requisicoes");
+        return;
+      }
       // O Responsável pelo estoque entra direto no módulo de estoque.
       // Veio de um QR Code de visita? Volta para a visita depois do login.
       const retorno = pegarRetorno();
