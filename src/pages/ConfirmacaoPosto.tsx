@@ -530,6 +530,8 @@ const MOTIVOS_RESERVA: { valor: string; rotulo: string }[] = [
   { valor: "VAGA", rotulo: "Vaga aberta" },
   { valor: "TREINAMENTO", rotulo: "Treinamento" },
   { valor: "APOIO", rotulo: "Apoio extra" },
+  { valor: "ATESTADO", rotulo: "Atestado" },
+  { valor: "DEMITIDO", rotulo: "Demissão" },
 ];
 
 // Ao confirmar alguém da Reserva Técnica: posto, motivo e (falta/férias) quem
@@ -574,15 +576,17 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
     return (postos ?? []).filter((p) => !termo || normalizarBusca(p.nome).includes(termo)).slice(0, 8);
   }, [postos, busca]);
 
-  const precisaPessoa = motivo === "FALTA" || motivo === "FERIAS" || motivo === "VAGA";
+  const precisaPessoa = motivo === "FALTA" || motivo === "FERIAS" || motivo === "VAGA" || motivo === "ATESTADO" || motivo === "DEMITIDO";
+  // Demissão (12/2026): a Reserva cobre a vaga deixada pelo demitido.
+  const motivoVaga = motivo === "VAGA" || motivo === "DEMITIDO";
   // Vaga aberta lista só as vagas; falta/férias, só as pessoas (11/2026).
-  const opcoes = pessoas === null ? null : pessoas.filter((p) => (motivo === "VAGA" ? p.vaga : !p.vaga));
+  const opcoes = pessoas === null ? null : pessoas.filter((p) => (motivoVaga ? p.vaga : !p.vaga));
 
   const salvar = async () => {
     setErro(null);
     if (!destino) return setErro("Escolha o posto para onde foi.");
     if (!motivo) return setErro("Escolha o motivo.");
-    if (precisaPessoa && !substituido) return setErro(motivo === "VAGA" ? "Escolha a vaga que a Reserva cobriu." : "Escolha quem a Reserva cobriu.");
+    if (precisaPessoa && !substituido) return setErro(motivoVaga ? "Escolha a vaga que a Reserva cobriu." : "Escolha quem a Reserva cobriu.");
     if (motivo === "APOIO" && !evento.trim()) return setErro("Informe o evento do apoio extra.");
     setSalvando(true);
     try {
@@ -643,7 +647,7 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
       )}
 
       <Rotulo>Motivo</Rotulo>
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {MOTIVOS_RESERVA.map((m) => (
           <button
             key={m.valor}
@@ -661,10 +665,10 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
 
       {precisaPessoa && destino && (
         <>
-          <Rotulo>{motivo === "VAGA" ? "Qual vaga?" : motivo === "FERIAS" ? "Quem está de férias?" : "Quem faltou?"}</Rotulo>
+          <Rotulo>{motivo === "DEMITIDO" ? "Qual vaga (do demitido)?" : motivo === "VAGA" ? "Qual vaga?" : motivo === "FERIAS" ? "Quem está de férias?" : motivo === "ATESTADO" ? "Quem está de atestado?" : "Quem faltou?"}</Rotulo>
           <div className="rounded-lg border border-white/10" style={{ maxHeight: 240, overflowY: "auto" }}>
             {opcoes === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
-            {opcoes?.length === 0 && <p className="text-xs text-white/50 p-3 m-0">{motivo === "VAGA" ? "Nenhuma vaga em aberto neste posto neste dia." : "Ninguém neste posto neste dia."}</p>}
+            {opcoes?.length === 0 && <p className="text-xs text-white/50 p-3 m-0">{motivoVaga ? "Nenhuma vaga em aberto neste posto neste dia." : "Ninguém neste posto neste dia."}</p>}
             {opcoes?.map((p) => {
               const escolhido = p.id === substituido;
               const ocupado = !!p.registro && !(p.registro.coberturaTipo === "RESERVA" && p.registro.coberturaColaboradorId === linha.id);
@@ -689,7 +693,9 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
               );
             })}
           </div>
-          {motivo === "VAGA" && <p className="text-[11px] text-white/45 mt-1 mb-0">A vaga fica registrada como “Posto vago” coberto pela Reserva.</p>}
+          {motivoVaga && <p className="text-[11px] text-white/45 mt-1 mb-0">A vaga fica registrada como “Posto vago” coberto pela Reserva.</p>}
+          {motivo === "DEMITIDO" && <p className="text-[11px] text-white/45 mt-1 mb-0">Marque antes a demissão no cartão da pessoa (🚫 Demitido); a vaga dela aparece aqui.</p>}
+          {motivo === "ATESTADO" && <p className="text-[11px] text-white/45 mt-1 mb-0">A pessoa fica como Falta, com a observação “Atestado”.</p>}
         </>
       )}
 
@@ -2324,7 +2330,7 @@ function CartaoColaborador({
       {reg?.cobrindoPostoNome && (
         <p className="m-0 mt-2 text-xs" style={{ color: "#93c5fd" }}>
           📍 Foi para <b>{reg.cobrindoPostoNome}</b> — {ROTULO_MOTIVO_RESERVA[reg.cobrindoMotivo ?? ""] ?? reg.cobrindoMotivo}
-          {reg.cobrindoNome ? (reg.cobrindoMotivo === "APOIO" || reg.cobrindoMotivo === "TREINAMENTO" || reg.cobrindoMotivo === "VAGO" ? `: ${reg.cobrindoNome}` : ` de ${reg.cobrindoNome}`) : ""}
+          {reg.cobrindoNome ? (reg.cobrindoMotivo === "APOIO" || reg.cobrindoMotivo === "TREINAMENTO" || reg.cobrindoMotivo === "VAGO" || reg.cobrindoMotivo === "DEMITIDO" ? `: ${reg.cobrindoNome}` : ` de ${reg.cobrindoNome}`) : ""}
         </p>
       )}
       {reg && (reg.coberturaTipo || reg.observacao) && (
