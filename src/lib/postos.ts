@@ -42,6 +42,7 @@ export const ROTULO_MOTIVO_RESERVA: Record<string, string> = {
   TREINAMENTO: "Treinamento",
   APOIO: "Apoio extra",
   DEMITIDO: "Demissão",
+  ATESTADO: "Atestado",
 };
 
 export const ROTULO_COBERTURA: Record<string, string> = {
