@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoUlrik from "../assets/ulrik-logo.png";
 import { CORES, FONTES } from "../theme";
 import { ehAdminMaster, ehSupervisorPublico, perfilEstaEm, limparToken } from "../lib/api";
+import { conferirAcessoLavacao, temAcessoLavacao } from "../lib/lavacao";
 
 interface Item {
   rota: string;
@@ -132,6 +133,18 @@ const GRUPOS_SUPERVISOR_PUBLICO: Grupo[] = [
   { titulo: "Estoque de uniformes", itens: [{ rota: "/estoque/requisicoes", rotulo: "Requisições de uniforme" }] },
 ];
 
+// Lavação (12/2026): menu exclusivo para quem tem "Acesso à Lavação"
+// (Monica) e para o Admin Master.
+const GRUPO_LAVACAO: Grupo = { titulo: "Lavação", itens: [{ rota: "/lavacao", rotulo: "Lavação" }] };
+
+function gruposComLavacao(): Grupo[] {
+  const base = gruposPorPerfil();
+  if (!temAcessoLavacao() || ehSupervisorPublico()) return base;
+  // Admin Master: antes de "Configurações"; demais: no fim.
+  const i = base.findIndex((g) => g.titulo === "Configurações");
+  return i >= 0 ? [...base.slice(0, i), GRUPO_LAVACAO, ...base.slice(i)] : [...base, GRUPO_LAVACAO];
+}
+
 function gruposPorPerfil(): Grupo[] {
   if (ehAdminMaster()) return GRUPOS_ADMIN;
   if (ehSupervisorPublico()) return GRUPOS_SUPERVISOR_PUBLICO;
@@ -197,7 +210,10 @@ const ALTURA_BARRA = 56;
 export default function NavAdmin() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const grupos = gruposPorPerfil();
+  const [, setVersaoMenu] = useState(0);
+  const grupos = gruposComLavacao();
+  // Confere no servidor se o acesso à Lavação mudou (redesenha o menu).
+  useEffect(() => conferirAcessoLavacao(() => setVersaoMenu((v) => v + 1)), []);
   // Só o grupo da tela atual começa aberto; os outros abrem com um toque.
   const [abertos, setAbertos] = useState<string[]>([]);
   const ativa = rotaAtiva(grupos, pathname);
