@@ -53,6 +53,7 @@ export function limparToken() {
   localStorage.removeItem('uzellar_perfil');
   localStorage.removeItem('uzellar_nome');
   localStorage.removeItem('uzellar_setor');
+  localStorage.removeItem('uzellar_lavacao');
 }
 
 // Visita com login (10/11/2026): quem abre o QR Code impresso sem estar
