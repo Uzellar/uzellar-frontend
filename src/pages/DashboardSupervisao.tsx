@@ -4,6 +4,7 @@ import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES, estiloCartaoVidro } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
+import GestaoVisitas from "../components/GestaoVisitas";
 
 // Painel de indicadores do fluxo de Supervisão (visitas operacionais)
 // — separado de propósito do Dashboard de Limpeza. Uma aba por turno
@@ -192,6 +193,9 @@ export default function DashboardSupervisao() {
   const [condominiosCarregados, setCondominiosCarregados] = useState(false);
   const [turno, setTurno] = useState<Turno>("DIURNO");
   const [carregando, setCarregando] = useState(false);
+  // Gestão de visitas (05/12/2026): controle semanal e metas, por cima
+  // do histórico por turno que já existia.
+  const [visao, setVisao] = useState<"gestao" | "historico">("gestao");
   const individual = !ehAdminMaster();
 
   useEffect(() => {
@@ -282,6 +286,35 @@ export default function DashboardSupervisao() {
               : "Visão geral das rondas por turno — separado do Dashboard de Limpeza."}
           </p>
 
+          <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+            {([
+              { v: "gestao", t: "🎯 Metas e controle semanal" },
+              { v: "historico", t: "📈 Histórico por turno" },
+            ] as const).map((o) => (
+              <button
+                key={o.v}
+                type="button"
+                onClick={() => setVisao(o.v)}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 999,
+                  cursor: "pointer",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  fontFamily: FONTES.corpo,
+                  background: visao === o.v ? "rgba(96,165,250,0.18)" : "rgba(255,255,255,0.03)",
+                  border: `1px solid ${visao === o.v ? "rgba(96,165,250,0.5)" : CORES.borda}`,
+                  color: visao === o.v ? CORES.texto : CORES.textoSecundario,
+                }}
+              >
+                {o.t}
+              </button>
+            ))}
+          </div>
+
+          {visao === "gestao" && <GestaoVisitas condominios={condominios} />}
+
+          {visao === "historico" && (<>
           <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
             {abasVisiveis.map((aba) => {
               const ativa = aba.turno === turno;
@@ -392,6 +425,7 @@ export default function DashboardSupervisao() {
             </div>
           )}
           </div>
+          </>)}
         </div>
       </div>
     </div>
