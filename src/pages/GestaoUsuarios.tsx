@@ -3,6 +3,7 @@ import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES } from "../theme";
 import { apiEstoque, SETOR_LABEL, type Setor, type UsuarioEstoque } from "../lib/estoque";
+import { apiLavacao, json as jsonLavacao } from "../lib/lavacao";
 
 // Tela administrativa — só o Administrador Master enxerga essa opção
 // no menu. Lista os logins existentes, permite criar novos e editar
@@ -40,6 +41,21 @@ type MapaSetores = Record<string, Setor | null> | null;
 
 async function salvarSetor(usuarioId: string, setor: Setor | null) {
   await apiEstoque("PATCH", `/usuarios/${usuarioId}/setor`, { setor });
+}
+
+// Lavação (12/2026): quem tem o menu Lavação além do Admin Master. Fica
+// numa rota do módulo de Lavação; se ela não responder, a opção some.
+async function salvarAcessoLavacao(usuarioId: string, acesso: boolean) {
+  await apiLavacao(`/acessos/${usuarioId}`, jsonLavacao("PATCH", { acesso }));
+}
+
+function OpcaoLavacao({ valor, onChange }: { valor: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#ddd", margin: "0 0 12px", cursor: "pointer" }}>
+      <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#FF3B3B" }} />
+      Acesso à Lavação <span style={{ fontSize: 11, color: "#8a8a8a" }}>(menu Lavação, nos condomínios liberados acima)</span>
+    </label>
+  );
 }
 
 function EscolhaSetor({ valor, onChange }: { valor: Setor | null; onChange: (s: Setor | null) => void }) {
@@ -98,6 +114,7 @@ export default function GestaoUsuarios() {
   const [condominioIds, setCondominioIds] = useState<string[]>([]);
   const [setor, setSetor] = useState<Setor | null>(null);
   const [setores, setSetores] = useState<MapaSetores>(null);
+  const [acessosLavacao, setAcessosLavacao] = useState<string[] | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -115,6 +132,11 @@ export default function GestaoUsuarios() {
       setSetores(Object.fromEntries(lista.map((x) => [x.id, x.setor])));
     } catch {
       setSetores(null);
+    }
+    try {
+      setAcessosLavacao(await apiLavacao<string[]>("/acessos"));
+    } catch {
+      setAcessosLavacao(null);
     }
     setCarregando(false);
   };
@@ -292,7 +314,14 @@ export default function GestaoUsuarios() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {usuarios.map((u) => (
-              <CartaoUsuario key={u.id} usuario={u} condominios={condominios} setor={setores ? setores[u.id] ?? null : undefined} aoAlterar={carregar} />
+              <CartaoUsuario
+                key={u.id}
+                usuario={u}
+                condominios={condominios}
+                setor={setores ? setores[u.id] ?? null : undefined}
+                lavacao={acessosLavacao ? acessosLavacao.includes(u.id) : undefined}
+                aoAlterar={carregar}
+              />
             ))}
           </div>
         )}
@@ -338,11 +367,13 @@ function CartaoUsuario({
   usuario: u,
   condominios,
   setor: setorAtual,
+  lavacao: lavacaoAtual,
   aoAlterar,
 }: {
   usuario: Usuario;
   condominios: Condominio[];
   setor: Setor | null | undefined;
+  lavacao: boolean | undefined; // undefined = rota da Lavação não respondeu
   aoAlterar: () => Promise<void>;
 }) {
   const [editando, setEditando] = useState(false);
@@ -353,6 +384,7 @@ function CartaoUsuario({
   const [condominioIds, setCondominioIds] = useState<string[]>(u.condominios.map((c) => c.condominio.id));
   const [novaSenha, setNovaSenha] = useState("");
   const [setor, setSetor] = useState<Setor | null>(setorAtual ?? null);
+  const [lavacao, setLavacao] = useState(lavacaoAtual ?? false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -372,6 +404,7 @@ function CartaoUsuario({
     setCondominioIds(u.condominios.map((c) => c.condominio.id));
     setNovaSenha("");
     setSetor(setorAtual ?? null);
+    setLavacao(lavacaoAtual ?? false);
     setErro(null);
     setConfirmarExclusao(false);
     setEditando(true);
@@ -408,7 +441,12 @@ function CartaoUsuario({
       // Admin Master enxerga tudo — os vínculos ficam vazios.
       condominioIds: precisaCondominio ? condominioIds : [],
       ...(novaSenha ? { senha: novaSenha } : {}),
-    }, setorAtual !== undefined && setor !== setorAtual ? () => salvarSetor(u.id, setor) : undefined);
+    }, async () => {
+      if (setorAtual !== undefined && setor !== setorAtual) await salvarSetor(u.id, setor);
+      // Admin Master já tem a Lavação; para os demais, grava se mudou.
+      const lavacaoFinal = perfil === "ADMIN_MASTER" ? false : lavacao;
+      if (lavacaoAtual !== undefined && lavacaoFinal !== lavacaoAtual) await salvarAcessoLavacao(u.id, lavacaoFinal);
+    });
     if (ok) setEditando(false);
   };
 
@@ -429,6 +467,7 @@ function CartaoUsuario({
           <p style={{ fontSize: 11, color: "#666", margin: "4px 0 0" }}>
             {PERFIL_LABEL[u.perfil]}
             {setorAtual && ` · setor ${SETOR_LABEL[setorAtual].toLowerCase()}`}
+            {lavacaoAtual && " · acesso à Lavação"}
             {u.perfil === "ADMIN_MASTER"
               ? " · todos os condomínios"
               : u.condominios.length > 0 && ` · ${u.condominios.map((c) => c.condominio.nome).join(", ")}`}
@@ -529,6 +568,8 @@ function CartaoUsuario({
           )}
 
           {setorAtual !== undefined && <EscolhaSetor valor={setor} onChange={setSetor} />}
+
+          {lavacaoAtual !== undefined && perfil !== "ADMIN_MASTER" && perfil !== "ESTOQUE" && <OpcaoLavacao valor={lavacao} onChange={setLavacao} />}
 
           {erro && <p style={{ fontSize: 12, color: "#f87171", margin: "0 0 10px" }}>{erro}</p>}
 
