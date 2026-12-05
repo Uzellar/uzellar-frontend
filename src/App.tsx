@@ -37,6 +37,7 @@ import PostosFechamento from "./pages/PostosFechamento";
 import PostosMovimentacoes from "./pages/PostosMovimentacoes";
 import EquipamentosPosto from "./pages/EquipamentosPosto";
 import Anotacoes from "./pages/Anotacoes";
+import Lavacao from "./pages/Lavacao";
 import RastreioLocalizacao from "./components/RastreioLocalizacao";
 
 // Rotas protegidas (painel administrativo) exigem login — se não
@@ -173,6 +174,16 @@ export default function App() {
         />
 
         {/* Equipamentos do posto (11/2026) — Master e Supervisor (exclusão só Master, no servidor) */}
+        {/* Lavação (12/2026): quem pode usar é conferido pelo servidor (Admin
+            Master ou "Acesso à Lavação"); sem acesso, a tela avisa. */}
+        <Route
+          path="/lavacao"
+          element={
+            <RotaProtegida>
+              <Lavacao />
+            </RotaProtegida>
+          }
+        />
         <Route
           path="/equipamentos-posto"
           element={
