@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_URL, setToken, setPerfil, setSetor, pegarRetorno } from "../lib/api";
+import { API_URL, getToken, getPerfil, getSetor, setToken, setPerfil, setSetor, pegarRetorno } from "../lib/api";
 import logoUlrik from "../assets/ulrik-logo.png";
 import { CORES, FONTES, estiloCartaoVidro, estiloBotaoPrimario, estiloBotaoSecundario, estiloBadge } from "../theme";
 import BotaoTema from "../components/BotaoTema";
@@ -14,6 +14,13 @@ export default function Login() {
   const [esqueci, setEsqueci] = useState(false);
   const [emailEsqueci, setEmailEsqueci] = useState("");
   const navigate = useNavigate();
+
+  // Já está logado? Vai direto para a tela inicial (Início).
+  useEffect(() => {
+    if (!getToken()) return;
+    const publico = getPerfil() === "SUPERVISOR" && getSetor() === "PUBLICO";
+    navigate(pegarRetorno() ?? (publico ? "/estoque/requisicoes" : "/inicio"), { replace: true });
+  }, [navigate]);
 
   const entrar = async () => {
     setEntrando(true);

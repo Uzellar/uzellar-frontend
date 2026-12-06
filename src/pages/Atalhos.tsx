@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import NavAdmin, { gruposDoUsuario } from "../components/NavAdmin";
 import BotaoTema from "../components/BotaoTema";
@@ -62,7 +62,7 @@ const iconeCaixa: CSSProperties = {
   border: `1px solid ${CORES.vermelhoBorda}`,
 };
 
-function Cartao({ a }: { a: Atalho }) {
+function Cartao({ a, semGrupo = false }: { a: Atalho; semGrupo?: boolean }) {
   const info = infoTela(a.rota);
   return (
     <Link
@@ -70,13 +70,13 @@ function Cartao({ a }: { a: Atalho }) {
       style={{
         ...estiloCartaoVidro,
         borderRadius: 16,
-        padding: "16px 18px",
+        padding: "14px 16px",
         display: "flex",
         alignItems: "center",
-        gap: 16,
+        gap: 14,
         textDecoration: "none",
         color: CORES.texto,
-        minHeight: 88,
+        minHeight: 80,
         boxSizing: "border-box",
       }}
     >
@@ -85,13 +85,74 @@ function Cartao({ a }: { a: Atalho }) {
       </span>
       <span style={{ minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 15, fontWeight: 700, fontFamily: FONTES.corpo }}>{a.rotulo}</span>
-        <span style={{ display: "block", fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: CORES.textoMuted, marginTop: 3, fontFamily: FONTES.corpo }}>
-          {a.grupo}
-        </span>
+        {!semGrupo && (
+          <span style={{ display: "block", fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: CORES.textoMuted, marginTop: 3, fontFamily: FONTES.corpo }}>
+            {a.grupo}
+          </span>
+        )}
         {info.descricao && <span style={{ display: "block", fontSize: 12, color: CORES.textoSecundario, marginTop: 5, fontFamily: FONTES.corpo }}>{info.descricao}</span>}
       </span>
     </Link>
   );
+}
+
+// Grupo recolhível (lembra a escolha de aberto/fechado neste aparelho).
+function Secao({ titulo, quantidade, aberta, fixa = false, chave, children }: { titulo: string; quantidade: number; aberta: boolean; fixa?: boolean; chave?: string; children: ReactNode }) {
+  const chaveLocal = chave ? `uzellar_inicio_grupo_${chave}` : null;
+  const [abertoEstado, setAberto] = useState<boolean>(() => {
+    if (fixa || !chaveLocal) return aberta;
+    try {
+      const v = localStorage.getItem(chaveLocal);
+      return v === null ? aberta : v === "1";
+    } catch {
+      return aberta;
+    }
+  });
+  const alternar = () => {
+    if (fixa) return;
+    setAberto((v) => {
+      try {
+        if (chaveLocal) localStorage.setItem(chaveLocal, v ? "0" : "1");
+      } catch {
+        /* sem armazenamento */
+      }
+      return !v;
+    });
+  };
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <button
+        type="button"
+        onClick={alternar}
+        aria-expanded={abertoEstado}
+        style={{
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          background: "rgba(255,255,255,0.03)",
+          border: `1px solid ${CORES.borda}`,
+          borderRadius: 12,
+          padding: "11px 14px",
+          cursor: fixa ? "default" : "pointer",
+          color: CORES.texto,
+          fontFamily: FONTES.corpo,
+          marginBottom: abertoEstado ? 10 : 0,
+        }}
+      >
+        <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+          {titulo} <span style={{ color: CORES.textoMuted, fontWeight: 600 }}>· {quantidade}</span>
+        </span>
+        {!fixa && <span style={{ fontSize: 12, color: CORES.textoSecundario, transform: abertoEstado ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform 0.15s" }}>▾</span>}
+      </button>
+      {abertoEstado && children}
+    </div>
+  );
+}
+
+function Grade({ children }: { children: ReactNode }) {
+  return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 10 }}>{children}</div>;
 }
 
 function Personalizar({ disponiveis, escolha, aoFechar, aoSalvar }: { disponiveis: Atalho[]; escolha: string[]; aoFechar: () => void; aoSalvar: (r: string[] | null) => void }) {
@@ -155,7 +216,6 @@ export default function Atalhos() {
   const [versao, setVersao] = useState(0);
   const [personalizando, setPersonalizando] = useState(false);
   const [escolha, setEscolha] = useState<string[] | null>(lerEscolha());
-  const [guiaAberto, setGuiaAberto] = useState(false);
 
   // O menu pode mudar depois de conferir os acessos no servidor (Lavação, RH).
   useEffect(() => {
@@ -228,52 +288,41 @@ export default function Atalhos() {
             </button>
           </div>
 
-          {atalhos.length === 0 ? (
-            <div style={{ ...estiloCartaoVidro, padding: "2rem", textAlign: "center", color: CORES.textoSecundario, fontSize: 14 }}>
-              Nenhum atalho escolhido. Toque em <b>Personalizar</b> para escolher.
-            </div>
-          ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 12 }}>
-              {atalhos.map((a) => (
-                <Cartao key={a.rota} a={a} />
-              ))}
-            </div>
+          {/* Meus atalhos: só aparece depois de personalizar */}
+          {escolha && (
+            <Secao titulo="⭐ Meus atalhos" quantidade={atalhos.length} aberta={true} fixa>
+              {atalhos.length === 0 ? (
+                <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: 0 }}>Nenhum atalho escolhido. Toque em <b>Personalizar</b>.</p>
+              ) : (
+                <Grade>
+                  {atalhos.map((a) => (
+                    <Cartao key={a.rota} a={a} />
+                  ))}
+                </Grade>
+              )}
+            </Secao>
           )}
 
-          {/* Guia de navegação: todas as telas que a pessoa acessa, por grupo */}
-          <div style={{ ...estiloCartaoVidro, padding: "1.1rem 1.2rem", marginTop: 22 }}>
-            <button
-              type="button"
-              onClick={() => setGuiaAberto((v) => !v)}
-              style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "none", border: "none", cursor: "pointer", color: CORES.texto, padding: 0, fontFamily: FONTES.corpo }}
-            >
-              <span style={{ textAlign: "left" }}>
-                <span style={{ display: "block", fontSize: 15, fontWeight: 700 }}>
-                  <span className="uz-manter-cor">📖</span> Guia de navegação
-                </span>
-                <span style={{ display: "block", fontSize: 12, color: CORES.textoSecundario, marginTop: 2 }}>Todas as telas que você pode acessar e para que serve cada uma.</span>
-              </span>
-              <span style={{ fontSize: 12, color: CORES.textoSecundario, transform: guiaAberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform 0.15s" }}>▾</span>
-            </button>
-            {guiaAberto && (
-              <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 16 }}>
-                {grupos.map((g) => (
-                  <div key={g.titulo}>
-                    <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: CORES.vermelho, margin: "0 0 6px", fontFamily: FONTES.corpo }}>{g.titulo}</p>
-                    {g.itens.map((i) => (
-                      <Link key={i.rota} to={i.rota} style={{ display: "flex", gap: 10, padding: "7px 0", borderBottom: `1px solid ${CORES.bordaSuave}`, textDecoration: "none", alignItems: "flex-start" }}>
-                        <span className="uz-manter-cor" style={{ fontSize: 16, width: 22 }}>{infoTela(i.rota).icone}</span>
-                        <span style={{ fontSize: 13, fontFamily: FONTES.corpo }}>
-                          <span style={{ color: CORES.texto, fontWeight: 600 }}>{i.rotulo}</span>
-                          {infoTela(i.rota).descricao && <span style={{ color: CORES.textoSecundario }}> — {infoTela(i.rota).descricao}</span>}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
+          {/* Guia de navegação: todas as telas da pessoa, por grupo do menu */}
+          {!escolha && (
+            <p style={{ fontSize: 12, color: CORES.textoSecundario, margin: "4px 2px 10px", fontFamily: FONTES.corpo }}>
+              <span className="uz-manter-cor">📖</span> Guia de navegação: todas as telas que você acessa, separadas como no menu. Toque num grupo para abrir ou fechar.
+            </p>
+          )}
+          {escolha && (
+            <p style={{ fontSize: 13, fontWeight: 700, color: CORES.texto, margin: "22px 2px 10px", fontFamily: FONTES.corpo }}>
+              <span className="uz-manter-cor">📖</span> Guia de navegação — todas as telas
+            </p>
+          )}
+          {grupos.map((g, idx) => (
+            <Secao key={g.titulo} titulo={g.titulo} quantidade={g.itens.length} aberta={!escolha && (grupos.length <= 3 || idx === 0)} chave={g.titulo}>
+              <Grade>
+                {g.itens.map((i) => (
+                  <Cartao key={i.rota} a={{ rota: i.rota, rotulo: i.rotulo, grupo: g.titulo }} semGrupo />
                 ))}
-              </div>
-            )}
-          </div>
+              </Grade>
+            </Secao>
+          ))}
 
           {/* Suporte */}
           <a
