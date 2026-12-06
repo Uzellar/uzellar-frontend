@@ -4,6 +4,9 @@ import logoUlrik from "../assets/ulrik-logo.png";
 import { CORES, FONTES } from "../theme";
 import { ehAdminMaster, ehSupervisorPublico, perfilEstaEm, limparToken } from "../lib/api";
 import { conferirAcessoLavacao, temAcessoLavacao } from "../lib/lavacao";
+import { conferirAcessoRh, temAcessoRh } from "../lib/rh";
+import { linkSuporte } from "../lib/tema";
+import BotaoTema from "./BotaoTema";
 
 interface Item {
   rota: string;
@@ -137,12 +140,23 @@ const GRUPOS_SUPERVISOR_PUBLICO: Grupo[] = [
 // (Monica) e para o Admin Master.
 const GRUPO_LAVACAO: Grupo = { titulo: "Lavação", itens: [{ rota: "/lavacao", rotulo: "Lavação" }] };
 
-function gruposComLavacao(): Grupo[] {
-  const base = gruposPorPerfil();
-  if (!temAcessoLavacao() || ehSupervisorPublico()) return base;
+// Portal de RH (12/2026): perfil RH (só este menu), Admin Master e
+// supervisores com "Acesso ao Portal de RH".
+const GRUPO_RH: Grupo = { titulo: "Portal de RH", itens: [{ rota: "/rh/vagas", rotulo: "Gestão de vagas" }] };
+
+function inserirAntesDeConfiguracoes(base: Grupo[], grupo: Grupo): Grupo[] {
   // Admin Master: antes de "Configurações"; demais: no fim.
   const i = base.findIndex((g) => g.titulo === "Configurações");
-  return i >= 0 ? [...base.slice(0, i), GRUPO_LAVACAO, ...base.slice(i)] : [...base, GRUPO_LAVACAO];
+  return i >= 0 ? [...base.slice(0, i), grupo, ...base.slice(i)] : [...base, grupo];
+}
+
+// Grupos do menu para quem está logado (também usados na tela de Atalhos).
+export function gruposDoUsuario(): Grupo[] {
+  let base = gruposPorPerfil();
+  if (perfilEstaEm("RH") || ehSupervisorPublico()) return base;
+  if (temAcessoLavacao()) base = inserirAntesDeConfiguracoes(base, GRUPO_LAVACAO);
+  if (temAcessoRh()) base = inserirAntesDeConfiguracoes(base, GRUPO_RH);
+  return base;
 }
 
 function gruposPorPerfil(): Grupo[] {
@@ -150,6 +164,7 @@ function gruposPorPerfil(): Grupo[] {
   if (ehSupervisorPublico()) return GRUPOS_SUPERVISOR_PUBLICO;
   if (perfilEstaEm("SUPERVISOR")) return GRUPOS_SUPERVISOR;
   if (perfilEstaEm("ESTOQUE")) return GRUPOS_ESTOQUE;
+  if (perfilEstaEm("RH")) return [GRUPO_RH];
   return GRUPOS_BASICOS;
 }
 
@@ -211,9 +226,12 @@ export default function NavAdmin() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [, setVersaoMenu] = useState(0);
-  const grupos = gruposComLavacao();
-  // Confere no servidor se o acesso à Lavação mudou (redesenha o menu).
-  useEffect(() => conferirAcessoLavacao(() => setVersaoMenu((v) => v + 1)), []);
+  const grupos = gruposDoUsuario();
+  // Confere no servidor se o acesso à Lavação / Portal de RH mudou (redesenha o menu).
+  useEffect(() => {
+    conferirAcessoLavacao(() => setVersaoMenu((v) => v + 1));
+    conferirAcessoRh(() => setVersaoMenu((v) => v + 1));
+  }, []);
   // Só o grupo da tela atual começa aberto; os outros abrem com um toque.
   const [abertos, setAbertos] = useState<string[]>([]);
   const ativa = rotaAtiva(grupos, pathname);
@@ -234,7 +252,7 @@ export default function NavAdmin() {
 
   const logo = (
     <div>
-      <img src={logoUlrik} alt="Ulrik" style={{ height: 30, width: "auto", marginBottom: 10 }} />
+      <img className="uz-logo" src={logoUlrik} alt="Ulrik" style={{ height: 30, width: "auto", marginBottom: 10 }} />
       <p style={{ fontSize: 16, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
         Uzellar
       </p>
@@ -244,6 +262,7 @@ export default function NavAdmin() {
   const navegacao = (
     <>
       <nav style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+        {!ehSupervisorPublico() && <LinkMenu item={{ rota: "/inicio", rotulo: "🏠 Início" }} ativo={pathname === "/inicio"} />}
 
         {grupos.map((grupo) => {
           // O grupo da tela atual fica sempre aberto — pra pessoa não
@@ -288,6 +307,17 @@ export default function NavAdmin() {
       </nav>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 2, borderTop: `1px solid ${CORES.borda}`, paddingTop: 12 }}>
+        <div style={{ padding: "4px 12px 8px" }}>
+          <BotaoTema compacto />
+        </div>
+        <a
+          href={linkSuporte()}
+          target="_blank"
+          rel="noreferrer"
+          style={{ display: "block", fontSize: 13, textDecoration: "none", color: "#22c55e", fontWeight: 600, padding: "9px 12px", borderRadius: 8 }}
+        >
+          💬 Suporte no WhatsApp
+        </a>
         <LinkMenu item={{ rota: "/trocar-senha", rotulo: "Trocar senha" }} ativo={pathname === "/trocar-senha"} />
         <button
           onClick={sair}
@@ -335,7 +365,7 @@ export default function NavAdmin() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <img src={logoUlrik} alt="Ulrik" style={{ height: 22, width: "auto" }} />
+            <img className="uz-logo" src={logoUlrik} alt="Ulrik" style={{ height: 22, width: "auto" }} />
             <span style={{ fontSize: 15, fontWeight: 900, color: CORES.texto, fontFamily: FONTES.titulo }}>Uzellar</span>
           </div>
           <button
