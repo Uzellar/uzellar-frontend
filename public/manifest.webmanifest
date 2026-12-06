@@ -3,7 +3,7 @@
   "short_name": "Uzellar",
   "description": "Painel de solicitações e visitas da supervisão do Grupo Ulrik.",
   "lang": "pt-BR",
-  "start_url": "./#/dashboard",
+  "start_url": "./#/inicio",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
