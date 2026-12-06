@@ -2413,6 +2413,101 @@ function CartaoColaborador({
 
 // ---------------- página ----------------
 
+// ---------------- Desativar / reativar posto (12/2026) ----------------
+
+// Só o Admin Master. O posto sai da Confirmação de posto; colaboradores e
+// histórico ficam guardados e o posto pode ser reativado depois.
+function DesativarPosto({ posto, onFeito }: { posto: DiaResposta["posto"]; onFeito: () => void }) {
+  const [confirmar, setConfirmar] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const desativar = async () => {
+    setSalvando(true);
+    setErro(null);
+    try {
+      await apiPostos(`/postos/${posto.id}`, { method: "PATCH", body: JSON.stringify({ ativo: false }) }, "Não foi possível desativar o posto.");
+      onFeito();
+    } catch (e) {
+      setErro((e as Error).message);
+      setSalvando(false);
+    }
+  };
+  if (!confirmar) {
+    return (
+      <button type="button" onClick={() => setConfirmar(true)} className="w-full mt-3 text-[12px] text-white/45 underline">
+        🚫 Desativar este posto
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-xl border px-3 py-3 mt-3 text-xs" style={{ borderColor: "rgba(255,59,59,0.4)", background: "rgba(255,59,59,0.06)" }}>
+      <p className="m-0 text-white/85">
+        <b>{posto.nome}</b> sai da Confirmação de posto (todas as abas). Os colaboradores e o histórico ficam guardados, e dá para reativar em “Postos desativados”.
+      </p>
+      {erro && <p className="text-red-400 m-0 mt-2">{erro}</p>}
+      <div className="flex gap-2 mt-3">
+        <button type="button" disabled={salvando} onClick={desativar} className="h-9 px-4 rounded-full text-white text-xs font-semibold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+          {salvando ? "Desativando..." : "Desativar posto"}
+        </button>
+        <button type="button" onClick={() => setConfirmar(false)} className="h-9 px-3 text-white/60 text-xs underline">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface PostoCadastro {
+  id: string;
+  nome: string;
+  tipo: string;
+  ativo: boolean;
+  colaboradores: number;
+}
+
+function JanelaPostosDesativados({ onFechar, onMudou }: { onFechar: () => void; onMudou: () => void }) {
+  const [lista, setLista] = useState<PostoCadastro[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const carregar = useCallback(() => {
+    apiPostos<PostoCadastro[]>("/postos", {}, "Não foi possível carregar os postos.")
+      .then((r) => setLista(r.filter((p) => !p.ativo)))
+      .catch((e) => setErro((e as Error).message));
+  }, []);
+  useEffect(() => carregar(), [carregar]);
+  const reativar = async (p: PostoCadastro) => {
+    setOcupado(p.id);
+    setErro(null);
+    try {
+      await apiPostos(`/postos/${p.id}`, { method: "PATCH", body: JSON.stringify({ ativo: true }) }, "Não foi possível reativar o posto.");
+      carregar();
+      onMudou();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(null);
+    }
+  };
+  return (
+    <Janela titulo="Postos desativados" onFechar={onFechar}>
+      {erro && <p className="text-red-400 text-xs m-0 mb-2">{erro}</p>}
+      {!lista && !erro && <p className="text-sm text-white/50 m-0">Carregando...</p>}
+      {lista && lista.length === 0 && <p className="text-sm text-white/50 m-0">Nenhum posto desativado.</p>}
+      {lista?.map((p) => (
+        <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-white/10 text-sm">
+          <span className="text-white/85">
+            {p.nome}
+            <span className="block text-[11px] text-white/40">{p.colaboradores} colaborador(es) no cadastro</span>
+          </span>
+          <button type="button" disabled={ocupado === p.id} onClick={() => reativar(p)} className="h-9 px-4 rounded-full border border-white/20 text-white/85 text-xs shrink-0">
+            {ocupado === p.id ? "Reativando..." : "Reativar"}
+          </button>
+        </div>
+      ))}
+    </Janela>
+  );
+}
+
 // ---------------- Limite de porteiros noturnos ----------------
 
 // Máximo de porteiros noturnos por plantão (11/2026). Pessoa a mais só como
@@ -2516,6 +2611,7 @@ export default function ConfirmacaoPosto() {
   const [acao, setAcao] = useState<Acao | null>(null);
   // Pedidos de exclusão aguardando o Admin Master (11/2026).
   const [verExclusoes, setVerExclusoes] = useState(false);
+  const [verDesativados, setVerDesativados] = useState(false);
   const [exclusoesPendentes, setExclusoesPendentes] = useState(0);
   const contarExclusoes = useCallback(() => {
     if (!ehAdminMaster()) return;
@@ -2716,6 +2812,16 @@ export default function ConfirmacaoPosto() {
                   >
                     ＋ Incluir colaborador neste posto
                   </button>
+                  {ehAdminMaster() && dia.posto.tipo !== "RESERVA" && (
+                    <DesativarPosto
+                      key={dia.posto.id}
+                      posto={dia.posto}
+                      onFeito={() => {
+                        setPostoId(null);
+                        carregarPostos();
+                      }}
+                    />
+                  )}
                   {dia.posto.tipo !== "RESERVA" && (
                     <SecaoApoios
                       postoId={dia.posto.id}
@@ -2761,6 +2867,15 @@ export default function ConfirmacaoPosto() {
                 style={{ borderColor: exclusoesPendentes ? "rgba(255,59,59,0.6)" : "rgba(255,255,255,0.15)", color: exclusoesPendentes ? "#ff6b6b" : "rgba(255,255,255,0.8)" }}
               >
                 🗑 Exclusões{exclusoesPendentes ? ` (${exclusoesPendentes})` : ""}
+              </button>
+            )}
+            {ehAdminMaster() && (
+              <button
+                type="button"
+                onClick={() => setVerDesativados(true)}
+                className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs inline-flex items-center"
+              >
+                🚫 Postos desativados
               </button>
             )}
             </div>
@@ -2926,6 +3041,7 @@ export default function ConfirmacaoPosto() {
       )}
       {acao?.tipo === "novoIniciante" && <JanelaNovoIniciante postoInicial={acao.posto} aba={aba} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "novoPosto" && <JanelaNovoPosto onFechar={fecharAcao} onCriado={criadoPosto} />}
+      {verDesativados && <JanelaPostosDesativados onFechar={() => setVerDesativados(false)} onMudou={carregarPostos} />}
       {verExclusoes && (
         <JanelaExclusoes
           onFechar={() => setVerExclusoes(false)}
