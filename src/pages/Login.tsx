@@ -2,13 +2,17 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL, setToken, setPerfil, setSetor, pegarRetorno } from "../lib/api";
 import logoUlrik from "../assets/ulrik-logo.png";
-import { CORES, FONTES, estiloCartaoVidro, estiloBotaoPrimario, estiloBadge } from "../theme";
+import { CORES, FONTES, estiloCartaoVidro, estiloBotaoPrimario, estiloBotaoSecundario, estiloBadge } from "../theme";
+import BotaoTema from "../components/BotaoTema";
+import { linkSuporte } from "../lib/tema";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
+  const [esqueci, setEsqueci] = useState(false);
+  const [emailEsqueci, setEmailEsqueci] = useState("");
   const navigate = useNavigate();
 
   const entrar = async () => {
@@ -33,7 +37,7 @@ export default function Login() {
       // O Responsável pelo estoque entra direto no módulo de estoque.
       // Veio de um QR Code de visita? Volta para a visita depois do login.
       const retorno = pegarRetorno();
-      navigate(retorno ?? (dados.usuario?.perfil === "ESTOQUE" ? "/estoque/uniformes" : "/dashboard"));
+      navigate(retorno ?? "/inicio");
     } catch {
       setErro("E-mail ou senha inválidos.");
     } finally {
@@ -72,7 +76,7 @@ export default function Login() {
 
       <div style={{ ...estiloCartaoVidro, padding: "2.75rem 2.25rem", maxWidth: 400, width: "100%", position: "relative" }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 28 }}>
-          <img src={logoUlrik} alt="Ulrik" style={{ height: 42, width: "auto" }} />
+          <img className="uz-logo" src={logoUlrik} alt="Ulrik" style={{ height: 42, width: "auto" }} />
         </div>
 
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
@@ -152,6 +156,47 @@ export default function Login() {
           >
             {entrando ? "Entrando..." : "Entrar"}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEmailEsqueci(email);
+              setEsqueci(true);
+            }}
+            style={{ background: "none", border: "none", color: CORES.textoSecundario, fontSize: 13, cursor: "pointer", marginTop: 6, textDecoration: "underline", fontFamily: FONTES.corpo }}
+          >
+            Esqueceu a senha?
+          </button>
+        </div>
+        {esqueci && (
+          <div style={{ marginTop: 18, padding: "14px", borderRadius: 14, background: "rgba(255,255,255,0.03)", border: `1px solid ${CORES.borda}` }}>
+            <p style={{ fontSize: 13, color: CORES.texto, margin: "0 0 8px", fontFamily: FONTES.corpo, fontWeight: 600 }}>Recuperar acesso</p>
+            <p style={{ fontSize: 12, color: CORES.textoSecundario, margin: "0 0 10px", fontFamily: FONTES.corpo }}>
+              Informe o seu e-mail de acesso. Vamos abrir o WhatsApp do suporte com a mensagem pronta para criar uma senha nova para você.
+            </p>
+            <input
+              type="email"
+              placeholder="seu@email.com"
+              value={emailEsqueci}
+              onChange={(e) => setEmailEsqueci(e.target.value)}
+              style={{ height: 42, width: "100%", boxSizing: "border-box", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${CORES.borda}`, color: CORES.texto, padding: "0 12px", fontSize: 14, fontFamily: FONTES.corpo, marginBottom: 10 }}
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" onClick={() => setEsqueci(false)} style={{ ...estiloBotaoSecundario, height: 40, padding: "0 14px", fontSize: 13 }}>
+                Voltar
+              </button>
+              <a
+                href={linkSuporte(`Olá! Esqueci minha senha do Uzellar. Meu e-mail de acesso é: ${emailEsqueci.trim() || "(informar)"}`)}
+                target="_blank"
+                rel="noreferrer"
+                style={{ flex: 1, height: 40, borderRadius: 999, background: "#16a34a", color: "#fff", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", fontFamily: FONTES.corpo }}
+              >
+                💬 Pedir pelo WhatsApp
+              </a>
+            </div>
+          </div>
+        )}
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 20 }}>
+          <BotaoTema compacto />
         </div>
         <p style={{ textAlign: "center", fontSize: 12, color: CORES.textoMuted, marginTop: 26, fontFamily: FONTES.corpo }}>
           Uzellar é um produto Ulrik

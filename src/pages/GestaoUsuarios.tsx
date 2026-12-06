@@ -4,13 +4,14 @@ import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES } from "../theme";
 import { apiEstoque, SETOR_LABEL, type Setor, type UsuarioEstoque } from "../lib/estoque";
 import { apiLavacao, json as jsonLavacao } from "../lib/lavacao";
+import { apiRh, json as jsonRh } from "../lib/rh";
 
 // Tela administrativa — só o Administrador Master enxerga essa opção
 // no menu. Lista os logins existentes, permite criar novos e editar
 // os existentes (dados, perfil, condomínios liberados, senha nova,
 // desativar/reativar e excluir).
 
-type Perfil = "ADMIN_MASTER" | "ADMIN_CONDOMINIO" | "SUPERVISOR" | "FUNCIONARIO" | "VISUALIZADOR" | "ESTOQUE";
+type Perfil = "ADMIN_MASTER" | "ADMIN_CONDOMINIO" | "SUPERVISOR" | "FUNCIONARIO" | "VISUALIZADOR" | "ESTOQUE" | "RH";
 
 const PERFIL_LABEL: Record<Perfil, string> = {
   ADMIN_MASTER: "Administrador master",
@@ -19,6 +20,7 @@ const PERFIL_LABEL: Record<Perfil, string> = {
   FUNCIONARIO: "Funcionário",
   VISUALIZADOR: "Visualizador",
   ESTOQUE: "Responsável pelo estoque",
+  RH: "Recursos Humanos (RH)",
 };
 
 // Só esses dois perfis podem ser escolhidos ao CRIAR um usuário novo
@@ -26,13 +28,13 @@ const PERFIL_LABEL: Record<Perfil, string> = {
 // descontinuados por decisão do cliente, mas o rótulo acima continua
 // completo pra exibir corretamente qualquer usuário antigo que ainda
 // tenha um desses perfis no banco.
-const PERFIS_CRIAVEIS: Perfil[] = ["ADMIN_MASTER", "SUPERVISOR", "ESTOQUE"];
+const PERFIS_CRIAVEIS: Perfil[] = ["ADMIN_MASTER", "SUPERVISOR", "ESTOQUE", "RH"];
 
 // Master e Responsável pelo estoque não ficam presos a condomínios.
 // Supervisor do setor PÚBLICO também não: ele só faz requisições de
 // uniforme (11/2026) — o acesso fica travado no servidor.
 const perfilUsaCondominios = (p: Perfil, setor?: Setor | null) =>
-  p !== "ADMIN_MASTER" && p !== "ESTOQUE" && !(p === "SUPERVISOR" && setor === "PUBLICO");
+  p !== "ADMIN_MASTER" && p !== "ESTOQUE" && p !== "RH" && !(p === "SUPERVISOR" && setor === "PUBLICO");
 
 // Setor (público/privado) usado pelo Estoque de uniformes. Fica numa
 // rota do módulo de estoque; se ela não responder, a tela funciona
@@ -54,6 +56,21 @@ function OpcaoLavacao({ valor, onChange }: { valor: boolean; onChange: (v: boole
     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#ddd", margin: "0 0 12px", cursor: "pointer" }}>
       <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#FF3B3B" }} />
       Acesso à Lavação <span style={{ fontSize: 11, color: "#8a8a8a" }}>(menu Lavação, nos condomínios liberados acima)</span>
+    </label>
+  );
+}
+
+// Portal de RH (12/2026): supervisores liberados para abrir vagas. O perfil
+// RH e o Admin Master já têm o portal. Se a rota não responder, some.
+async function salvarAcessoRh(usuarioId: string, acesso: boolean) {
+  await apiRh(`/acessos/${usuarioId}`, jsonRh("PATCH", { acesso }));
+}
+
+function OpcaoRh({ valor, onChange }: { valor: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#ddd", margin: "0 0 12px", cursor: "pointer" }}>
+      <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#FF3B3B" }} />
+      Acesso ao Portal de RH <span style={{ fontSize: 11, color: "#8a8a8a" }}>(abrir vagas e acompanhar contratações)</span>
     </label>
   );
 }
@@ -115,6 +132,7 @@ export default function GestaoUsuarios() {
   const [setor, setSetor] = useState<Setor | null>(null);
   const [setores, setSetores] = useState<MapaSetores>(null);
   const [acessosLavacao, setAcessosLavacao] = useState<string[] | null>(null);
+  const [acessosRh, setAcessosRh] = useState<string[] | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -137,6 +155,11 @@ export default function GestaoUsuarios() {
       setAcessosLavacao(await apiLavacao<string[]>("/acessos"));
     } catch {
       setAcessosLavacao(null);
+    }
+    try {
+      setAcessosRh(await apiRh<string[]>("/acessos"));
+    } catch {
+      setAcessosRh(null);
     }
     setCarregando(false);
   };
@@ -320,6 +343,7 @@ export default function GestaoUsuarios() {
                 condominios={condominios}
                 setor={setores ? setores[u.id] ?? null : undefined}
                 lavacao={acessosLavacao ? acessosLavacao.includes(u.id) : undefined}
+                rh={acessosRh ? acessosRh.includes(u.id) : undefined}
                 aoAlterar={carregar}
               />
             ))}
@@ -368,12 +392,14 @@ function CartaoUsuario({
   condominios,
   setor: setorAtual,
   lavacao: lavacaoAtual,
+  rh: rhAtual,
   aoAlterar,
 }: {
   usuario: Usuario;
   condominios: Condominio[];
   setor: Setor | null | undefined;
   lavacao: boolean | undefined; // undefined = rota da Lavação não respondeu
+  rh: boolean | undefined; // undefined = rota do Portal de RH não respondeu
   aoAlterar: () => Promise<void>;
 }) {
   const [editando, setEditando] = useState(false);
@@ -385,6 +411,7 @@ function CartaoUsuario({
   const [novaSenha, setNovaSenha] = useState("");
   const [setor, setSetor] = useState<Setor | null>(setorAtual ?? null);
   const [lavacao, setLavacao] = useState(lavacaoAtual ?? false);
+  const [rh, setRh] = useState(rhAtual ?? false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -405,6 +432,7 @@ function CartaoUsuario({
     setNovaSenha("");
     setSetor(setorAtual ?? null);
     setLavacao(lavacaoAtual ?? false);
+    setRh(rhAtual ?? false);
     setErro(null);
     setConfirmarExclusao(false);
     setEditando(true);
@@ -446,6 +474,9 @@ function CartaoUsuario({
       // Admin Master já tem a Lavação; para os demais, grava se mudou.
       const lavacaoFinal = perfil === "ADMIN_MASTER" ? false : lavacao;
       if (lavacaoAtual !== undefined && lavacaoFinal !== lavacaoAtual) await salvarAcessoLavacao(u.id, lavacaoFinal);
+      // Portal de RH: só faz sentido para quem não é Master nem RH.
+      const rhFinal = perfil === "ADMIN_MASTER" || perfil === "RH" ? false : rh;
+      if (rhAtual !== undefined && rhFinal !== rhAtual) await salvarAcessoRh(u.id, rhFinal);
     });
     if (ok) setEditando(false);
   };
@@ -468,6 +499,7 @@ function CartaoUsuario({
             {PERFIL_LABEL[u.perfil]}
             {setorAtual && ` · setor ${SETOR_LABEL[setorAtual].toLowerCase()}`}
             {lavacaoAtual && " · acesso à Lavação"}
+            {rhAtual && " · acesso ao Portal de RH"}
             {u.perfil === "ADMIN_MASTER"
               ? " · todos os condomínios"
               : u.condominios.length > 0 && ` · ${u.condominios.map((c) => c.condominio.nome).join(", ")}`}
@@ -561,6 +593,8 @@ function CartaoUsuario({
             <p style={{ fontSize: 12, color: "#8a8a8a", margin: "0 0 12px" }}>
               {perfil === "ESTOQUE"
                 ? "O Responsável pelo estoque acessa só o Estoque de uniformes."
+                : perfil === "RH"
+                  ? "O RH acessa só o Portal de RH (todas as vagas: triagem, contratação e cancelamento)."
                 : perfil === "SUPERVISOR"
                   ? "Supervisor do setor público: acessa só as requisições de uniforme (sem condomínios, visitas, solicitações, mapa de ronda ou confirmação de posto)."
                   : "O Administrador master acessa todos os condomínios."}
@@ -569,7 +603,8 @@ function CartaoUsuario({
 
           {setorAtual !== undefined && <EscolhaSetor valor={setor} onChange={setSetor} />}
 
-          {lavacaoAtual !== undefined && perfil !== "ADMIN_MASTER" && perfil !== "ESTOQUE" && <OpcaoLavacao valor={lavacao} onChange={setLavacao} />}
+          {lavacaoAtual !== undefined && perfil !== "ADMIN_MASTER" && perfil !== "ESTOQUE" && perfil !== "RH" && <OpcaoLavacao valor={lavacao} onChange={setLavacao} />}
+          {rhAtual !== undefined && perfil !== "ADMIN_MASTER" && perfil !== "ESTOQUE" && perfil !== "RH" && <OpcaoRh valor={rh} onChange={setRh} />}
 
           {erro && <p style={{ fontSize: 12, color: "#f87171", margin: "0 0 10px" }}>{erro}</p>}
 
