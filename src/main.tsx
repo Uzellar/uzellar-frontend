@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { instalarTratamentoDeLoginVencido } from './lib/api';
+import { aplicarTema } from './lib/tema';
+
+// Tema claro/escuro escolhido neste aparelho (antes de desenhar a tela).
+aplicarTema();
 
 instalarTratamentoDeLoginVencido();
 

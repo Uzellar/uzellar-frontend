@@ -38,6 +38,8 @@ import PostosMovimentacoes from "./pages/PostosMovimentacoes";
 import EquipamentosPosto from "./pages/EquipamentosPosto";
 import Anotacoes from "./pages/Anotacoes";
 import Lavacao from "./pages/Lavacao";
+import PortalRh from "./pages/PortalRh";
+import Atalhos from "./pages/Atalhos";
 import RastreioLocalizacao from "./components/RastreioLocalizacao";
 
 // Rotas protegidas (painel administrativo) exigem login — se não
@@ -54,11 +56,11 @@ function RotaProtegida({ children }: { children: JSX.Element }) {
 // Tela inicial por perfil: Master e Supervisor abrem no dashboard de
 // visitas; Responsável pelo estoque no estoque; os demais no dashboard
 // dos condôminos.
+// Desde 12/2026 todos abrem na tela de Atalhos (guia de navegação),
+// menos o Supervisor do setor público, que só tem as requisições.
 function TelaInicial() {
   if (ehSupervisorPublico()) return <Navigate to="/estoque/requisicoes" replace />;
-  if (perfilEstaEm("ESTOQUE")) return <Navigate to="/estoque/uniformes" replace />;
-  if (perfilEstaEm("ADMIN_MASTER", "SUPERVISOR")) return <Navigate to="/dashboard-supervisao" replace />;
-  return <Navigate to="/dashboard-condominios" replace />;
+  return <Navigate to="/inicio" replace />;
 }
 
 function RotaAdminMaster({ children }: { children: JSX.Element }) {
@@ -181,6 +183,25 @@ export default function App() {
           element={
             <RotaProtegida>
               <Lavacao />
+            </RotaProtegida>
+          }
+        />
+        {/* Tela inicial de Atalhos (12/2026): cada perfil vê os seus atalhos. */}
+        <Route
+          path="/inicio"
+          element={
+            <RotaProtegida>
+              <Atalhos />
+            </RotaProtegida>
+          }
+        />
+        {/* Portal de RH (12/2026): Master, perfil RH e supervisores liberados
+            (conferido pelo servidor; sem acesso, a tela avisa). */}
+        <Route
+          path="/rh/vagas"
+          element={
+            <RotaProtegida>
+              <PortalRh />
             </RotaProtegida>
           }
         />

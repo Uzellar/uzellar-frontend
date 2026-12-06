@@ -21,3 +21,35 @@ body {
   color: #a8a8a8;
   font-weight: 700;
 }
+
+/* Fundo da página (também atrás das telas, ao rolar além do fim). */
+html,
+body {
+  background: #0a0a0a;
+}
+
+/* Tema claro (12/2026): inverte as cores da página inteira e devolve as
+   cores originais de fotos, vídeos, QR Codes e emojis marcados. Os logos
+   brancos (.uz-logo) ficam invertidos de propósito (escuros no fundo claro). */
+html[data-tema="claro"] {
+  filter: invert(1) hue-rotate(180deg);
+}
+html[data-tema="claro"] img:not(.uz-logo),
+html[data-tema="claro"] video,
+html[data-tema="claro"] canvas,
+html[data-tema="claro"] iframe,
+html[data-tema="claro"] .uz-manter-cor {
+  filter: invert(1) hue-rotate(180deg);
+}
+/* No tema claro, botões e faixas no vermelho da marca ficam com a cor
+   original (vermelho forte com texto branco). */
+html[data-tema="claro"] [style*="background: rgb(255, 59, 59)"],
+html[data-tema="claro"] [style*="background: linear-gradient(135deg, rgb(255, 59, 59)"] {
+  filter: invert(1) hue-rotate(180deg);
+}
+html[data-tema="claro"] [style*="background: rgb(255, 59, 59)"] .uz-manter-cor,
+html[data-tema="claro"] [style*="background: linear-gradient(135deg, rgb(255, 59, 59)"] .uz-manter-cor,
+html[data-tema="claro"] [style*="background: rgb(255, 59, 59)"] img,
+html[data-tema="claro"] [style*="background: linear-gradient(135deg, rgb(255, 59, 59)"] img {
+  filter: none;
+}
