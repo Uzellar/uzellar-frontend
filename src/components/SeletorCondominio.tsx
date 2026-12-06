@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { CORES, FONTES } from "../theme";
 
@@ -43,6 +44,24 @@ export default function SeletorCondominio({
   const [busca, setBusca] = useState("");
   const caixaRef = useRef<HTMLDivElement>(null);
   const buscaRef = useRef<HTMLInputElement>(null);
+  const listaRef = useRef<HTMLDivElement>(null);
+  // A lista abre "por cima de tudo" (portal no body, posição fixa), para não
+  // ficar por baixo de cartões de vidro ou do menu (12/2026).
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!aberto) return;
+    const medir = () => {
+      const r = caixaRef.current?.getBoundingClientRect();
+      if (r) setPos({ top: r.bottom + 6, left: r.left, width: r.width });
+    };
+    medir();
+    window.addEventListener("scroll", medir, true);
+    window.addEventListener("resize", medir);
+    return () => {
+      window.removeEventListener("scroll", medir, true);
+      window.removeEventListener("resize", medir);
+    };
+  }, [aberto]);
 
   const selecionado = condominios.find((c) => c.id === valor);
   const todosSelecionado = !!opcaoTodos && valor === "";
@@ -58,7 +77,9 @@ export default function SeletorCondominio({
   useEffect(() => {
     if (!aberto) return;
     const fechar = (e: MouseEvent) => {
-      if (caixaRef.current && !caixaRef.current.contains(e.target as Node)) setAberto(false);
+      const alvo = e.target as Node;
+      if (caixaRef.current?.contains(alvo) || listaRef.current?.contains(alvo)) return;
+      setAberto(false);
     };
     document.addEventListener("mousedown", fechar);
     return () => document.removeEventListener("mousedown", fechar);
@@ -109,14 +130,15 @@ export default function SeletorCondominio({
           <span style={{ color: CORES.textoSecundario, fontSize: 11 }}>{aberto ? "▲" : "▼"}</span>
         </button>
 
-        {aberto && (
+        {aberto && pos && createPortal(
           <div
+            ref={listaRef}
             style={{
-              position: "absolute",
-              top: 46,
-              left: 0,
-              right: 0,
-              zIndex: 50,
+              position: "fixed",
+              top: pos.top,
+              left: pos.left,
+              width: pos.width,
+              zIndex: 5000,
               background: CORES.superficie2,
               border: `1px solid ${CORES.borda}`,
               borderRadius: 10,
@@ -205,7 +227,8 @@ export default function SeletorCondominio({
             <p style={{ fontSize: 11, color: CORES.textoMuted, margin: 0, padding: "6px 14px", borderTop: `1px solid ${CORES.bordaSuave}` }}>
               {condominios.length} condomínio{condominios.length === 1 ? "" : "s"}
             </p>
-          </div>
+          </div>,
+          document.body,
         )}
       </div>
       {extra}
