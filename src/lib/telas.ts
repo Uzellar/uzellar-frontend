@@ -44,6 +44,7 @@ export const TELAS: Record<string, InfoTela> = {
   "/lavacao": { icone: "🫧", descricao: "Programação e cronograma anual das lavações." },
   "/escola": { icone: "🎓", descricao: "Provas dos colaboradores sobre o regimento e as normas, com nota e validação." },
   "/rh/vagas": { icone: "👥", descricao: "Abra vagas e acompanhe as contratações com o RH." },
+  "/rh/recrutamento": { icone: "🧲", descricao: "Candidatos, funil de seleção, admissão e números da semana do RH." },
   "/trocar-senha": { icone: "🔑", descricao: "Troque a sua senha de acesso." },
 };
 
