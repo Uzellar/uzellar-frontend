@@ -44,6 +44,12 @@ export function setSetor(setor: string) {
   localStorage.setItem('uzellar_setor', setor);
 }
 
+// Portal do Cliente (12/2026): cliente da Ulrik (perfil CLIENTE) só usa o
+// portal. O servidor também recusa as demais rotas para esse perfil.
+export function ehCliente(): boolean {
+  return getPerfil() === 'CLIENTE';
+}
+
 export function ehSupervisorPublico(): boolean {
   return getPerfil() === 'SUPERVISOR' && getSetor() === 'PUBLICO';
 }
