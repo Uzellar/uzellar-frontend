@@ -46,7 +46,7 @@ const GRUPOS_ADMIN: Grupo[] = [
     titulo: "Condomínios",
     itens: [
       { rota: "/anotacoes", rotulo: "Anotações do condomínio" },
-      { rota: "/solicitacoes", rotulo: "Solicitações de condômino" },
+      { rota: "/solicitacoes", rotulo: "Solicita Rápido" },
       { rota: "/dashboard-condominios", rotulo: "Dashboard de condôminos" },
       { rota: "/relatorios", rotulo: "Relatórios de condôminos" },
     ],
@@ -71,6 +71,7 @@ const GRUPOS_ADMIN: Grupo[] = [
     itens: [
       { rota: "/condominios", rotulo: "Cadastro de condomínios" },
       { rota: "/usuarios", rotulo: "Configuração de usuários" },
+      { rota: "/clientes-portal", rotulo: "Clientes do portal" },
       { rota: "/veiculos", rotulo: "Veículos" },
       { rota: "/material-apoio", rotulo: "Material de apoio" },
       { rota: "/sugestoes", rotulo: "Sugestões recebidas" },
@@ -103,7 +104,7 @@ const GRUPOS_SUPERVISOR: Grupo[] = [
     titulo: "Condomínios",
     itens: [
       { rota: "/anotacoes", rotulo: "Anotações do condomínio" },
-      { rota: "/solicitacoes", rotulo: "Solicitações de condômino" },
+      { rota: "/solicitacoes", rotulo: "Solicita Rápido" },
       { rota: "/dashboard-condominios", rotulo: "Dashboard de condôminos" },
     ],
   },
@@ -126,7 +127,7 @@ const GRUPOS_BASICOS: Grupo[] = [
     titulo: "Condôminos",
     itens: [
       { rota: "/dashboard-condominios", rotulo: "Dashboard de condôminos" },
-      { rota: "/solicitacoes", rotulo: "Solicitações de condômino" },
+      { rota: "/solicitacoes", rotulo: "Solicita Rápido" },
     ],
   },
 ];
@@ -152,6 +153,8 @@ function inserirAntesDeConfiguracoes(base: Grupo[], grupo: Grupo): Grupo[] {
 
 // Grupos do menu para quem está logado (também usados na tela de Atalhos).
 export function gruposDoUsuario(): Grupo[] {
+  // Cliente da Ulrik (12/2026): só o Portal do Cliente.
+  if (perfilEstaEm("CLIENTE")) return [{ titulo: "Portal do Cliente", itens: [{ rota: "/portal", rotulo: "Portal do Cliente" }] }];
   let base = gruposPorPerfil();
   if (perfilEstaEm("RH") || ehSupervisorPublico()) return base;
   if (temAcessoLavacao()) base = inserirAntesDeConfiguracoes(base, GRUPO_LAVACAO);
