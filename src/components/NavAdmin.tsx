@@ -145,6 +145,10 @@ const GRUPO_LAVACAO: Grupo = { titulo: "Lavação", itens: [{ rota: "/lavacao", 
 // supervisores com "Acesso ao Portal de RH".
 const GRUPO_RH: Grupo = { titulo: "Portal de RH", itens: [{ rota: "/rh/vagas", rotulo: "Gestão de vagas" }] };
 
+// Escola Ulrik / ZellarHub (12/2026): Admin Master (questões, QR Codes e
+// avaliações) e Supervisor do setor privado (avaliações dos condomínios dele).
+const GRUPO_ESCOLA: Grupo = { titulo: "Escola Ulrik", itens: [{ rota: "/escola", rotulo: "Provas e avaliações" }] };
+
 function inserirAntesDeConfiguracoes(base: Grupo[], grupo: Grupo): Grupo[] {
   // Admin Master: antes de "Configurações"; demais: no fim.
   const i = base.findIndex((g) => g.titulo === "Configurações");
@@ -159,6 +163,7 @@ export function gruposDoUsuario(): Grupo[] {
   if (perfilEstaEm("RH") || ehSupervisorPublico()) return base;
   if (temAcessoLavacao()) base = inserirAntesDeConfiguracoes(base, GRUPO_LAVACAO);
   if (temAcessoRh()) base = inserirAntesDeConfiguracoes(base, GRUPO_RH);
+  if (ehAdminMaster() || perfilEstaEm("SUPERVISOR")) base = inserirAntesDeConfiguracoes(base, GRUPO_ESCOLA);
   return base;
 }
 
