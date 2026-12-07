@@ -18,6 +18,10 @@ export default function Login() {
   // Já está logado? Vai direto para a tela inicial (Início).
   useEffect(() => {
     if (!getToken()) return;
+    if (getPerfil() === "CLIENTE") {
+      navigate("/portal", { replace: true });
+      return;
+    }
     const publico = getPerfil() === "SUPERVISOR" && getSetor() === "PUBLICO";
     navigate(pegarRetorno() ?? (publico ? "/estoque/requisicoes" : "/inicio"), { replace: true });
   }, [navigate]);
@@ -36,6 +40,11 @@ export default function Login() {
       setToken(dados.token);
       setPerfil(dados.usuario?.perfil ?? "");
       setSetor(dados.usuario?.setor ?? "");
+      // Cliente da Ulrik: só o Portal do Cliente (12/2026).
+      if (dados.usuario?.perfil === "CLIENTE") {
+        navigate("/portal");
+        return;
+      }
       // Supervisor do setor público: só requisições de uniforme (11/2026).
       if (dados.usuario?.perfil === "SUPERVISOR" && dados.usuario?.setor === "PUBLICO") {
         navigate("/estoque/requisicoes");

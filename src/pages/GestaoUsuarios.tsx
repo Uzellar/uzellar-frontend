@@ -143,7 +143,8 @@ export default function GestaoUsuarios() {
       fetch(`${API_URL}/api/usuarios`, { headers: authHeaders() }),
       fetch(`${API_URL}/api/condominios`, { headers: authHeaders() }),
     ]);
-    setUsuarios(await resUsuarios.json());
+    // Clientes do Portal do Cliente são cuidados em "Clientes do portal" (12/2026).
+    setUsuarios(((await resUsuarios.json()) as any[]).filter((u) => u.perfil !== "CLIENTE"));
     setCondominios(await resCondominios.json());
     try {
       const lista = await apiEstoque<UsuarioEstoque[]>("GET", "/usuarios");
