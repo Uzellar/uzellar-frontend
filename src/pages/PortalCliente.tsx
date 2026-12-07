@@ -31,7 +31,7 @@ import {
 // administradora): só os condomínios vinculados e os módulos liberados.
 // Tudo é somente leitura; o servidor confere cada pedido.
 
-type Aba = "inicio" | "solicita" | "visitas";
+type Aba = "inicio" | "solicita" | "visitas" | "zellarhub";
 
 const campo: CSSProperties = {
   height: 40,
@@ -358,6 +358,95 @@ function VisitasSupervisao({ condominioId, totalCondominios }: { condominioId: s
   );
 }
 
+// ---------------- ZellarHub — Escola Ulrik ----------------
+
+interface EscolaClienteDados {
+  periodo: { de: string; ate: string };
+  notaMinima: number;
+  resumo: { total: number; aprovados: number; reforco: number; media: number | null };
+  avaliacoes: {
+    id: string;
+    condominioNome: string;
+    postoNome: string | null;
+    colaboradorNome: string;
+    areaNome: string;
+    nota: number | null;
+    acertos: number | null;
+    total: number;
+    aprovado: boolean | null;
+    concluidaEm: string;
+    validado: boolean;
+    observacao: string | null;
+  }[];
+}
+
+function notaBr(n: number | null) {
+  return n == null ? "—" : n.toFixed(1).replace(".", ",");
+}
+
+function EscolaCliente({ condominioId }: { condominioId: string }) {
+  const [de, setDe] = useState(diasAtras(89));
+  const [ate, setAte] = useState(hojeBrasilia());
+  const [dados, setDados] = useState<EscolaClienteDados | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    setCarregando(true);
+    apiPortal<EscolaClienteDados>(`/cliente/escola${querystring({ condominioId: condominioId || undefined, de, ate })}`)
+      .then((d) => {
+        setDados(d);
+        setErro(null);
+      })
+      .catch((e) => setErro(e.message))
+      .finally(() => setCarregando(false));
+  }, [condominioId, de, ate]);
+
+  return (
+    <div>
+      <Periodo de={de} ate={ate} onChange={(a, b) => { setDe(a); setAte(b); }} />
+      <p style={{ fontSize: 12, color: CORES.textoMuted, margin: "10px 0 0" }}>
+        Provas feitas pelos colaboradores sobre o regimento do condomínio e as normas da Ulrik. Aprovado com nota {dados?.notaMinima ?? 7} ou mais.
+      </p>
+      {erro && <p style={{ color: "#f87171", fontSize: 13 }}>{erro}</p>}
+      {carregando && !dados ? (
+        <p style={{ color: CORES.textoSecundario, fontSize: 13 }}>Carregando...</p>
+      ) : dados ? (
+        <div style={{ opacity: carregando ? 0.6 : 1 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, margin: "14px 0" }}>
+            <Numero titulo="Avaliações" valor={dados.resumo.total} />
+            <Numero titulo="Aprovados" valor={dados.resumo.aprovados} cor="#22c55e" />
+            <Numero titulo="Em reforço" valor={dados.resumo.reforco} cor={dados.resumo.reforco ? "#f59e0b" : undefined} />
+            <Numero titulo="Média" valor={notaBr(dados.resumo.media)} />
+          </div>
+          {dados.avaliacoes.length === 0 ? (
+            <Cartao style={{ textAlign: "center", color: CORES.textoSecundario, fontSize: 14 }}>Nenhuma avaliação neste período.</Cartao>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {dados.avaliacoes.map((a) => (
+                <Cartao key={a.id} style={{ padding: "12px 14px" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", alignItems: "center" }}>
+                    <span style={{ fontWeight: 700, fontSize: 14 }}>{a.colaboradorNome}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: a.aprovado ? "#22c55e" : "#f59e0b" }}>
+                      {notaBr(a.nota)} · {a.aprovado ? "Aprovado" : "Precisa de reforço"}
+                    </span>
+                    {a.validado && <span style={{ fontSize: 11, color: CORES.textoSecundario }}>✔ validada pela supervisão</span>}
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: 12, color: CORES.textoSecundario }}>
+                    {dataBr(a.concluidaEm)} · {a.areaNome}
+                    {condominioId ? "" : ` · ${a.condominioNome}`} · {a.acertos}/{a.total} certas
+                  </p>
+                  {a.observacao && <p style={{ margin: "6px 0 0", fontSize: 13 }}>💬 {a.observacao}</p>}
+                </Cartao>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // ---------------- Página ----------------
 
 export default function PortalCliente() {
@@ -389,6 +478,7 @@ export default function PortalCliente() {
   const abrirModulo = (m: keyof Modulos) => {
     if (m === "solicita") setAba("solicita");
     if (m === "visitas") setAba("visitas");
+    if (m === "zellarhub") setAba("zellarhub");
   };
 
   const botaoAba = (valor: Aba, texto: string) => (
@@ -461,6 +551,7 @@ export default function PortalCliente() {
               {botaoAba("inicio", "🏠 Início")}
               {me.modulos.solicita && botaoAba("solicita", "📨 Solicita Rápido")}
               {me.modulos.visitas && botaoAba("visitas", "👷 Visitas da supervisão")}
+              {me.modulos.zellarhub && botaoAba("zellarhub", "🎓 ZellarHub")}
             </div>
 
             {me.condominios.length === 0 ? (
@@ -474,7 +565,7 @@ export default function PortalCliente() {
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 12 }}>
                     {modulosLiberados.map((m) => {
-                      const emBreve = m === "zellarhub";
+                      const emBreve = false;
                       return (
                         <button
                           key={m}
@@ -501,6 +592,8 @@ export default function PortalCliente() {
               <SolicitaRapido condominioId={condominioId} />
             ) : aba === "visitas" && me.modulos.visitas ? (
               <VisitasSupervisao condominioId={condominioId} totalCondominios={me.condominios.length} />
+            ) : aba === "zellarhub" && me.modulos.zellarhub ? (
+              <EscolaCliente condominioId={condominioId} />
             ) : null}
           </>
         )}
