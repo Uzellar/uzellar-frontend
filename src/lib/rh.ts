@@ -4,7 +4,7 @@ import { API_URL, authHeaders, ehAdminMaster, getToken, perfilEstaEm } from "./a
 // Acesso: Administrador Master, perfil RH e supervisores com "Acesso ao
 // Portal de RH" marcado na Configuração de usuários.
 
-export type StatusVaga = "ABERTA" | "EM_TRIAGEM" | "CONTRATADO" | "AGUARDANDO_CONFIRMACAO" | "CONCLUIDA" | "CANCELADA";
+export type StatusVaga = "AGUARDANDO_APROVACAO" | "ABERTA" | "EM_TRIAGEM" | "CONTRATADO" | "AGUARDANDO_CONFIRMACAO" | "CONCLUIDA" | "CANCELADA" | "RECUSADA";
 export type TipoVaga = "SUBSTITUICAO" | "AUMENTO_QUADRO" | "NOVA_VAGA";
 
 export interface Vaga {
@@ -36,7 +36,7 @@ export interface Vaga {
   solicitanteNome: string;
   criadoEm: string;
   atualizadoEm: string;
-  acoes: { iniciarTriagem: boolean; informarContratado: boolean; confirmar: boolean; cancelar: boolean };
+  acoes: { iniciarTriagem: boolean; informarContratado: boolean; confirmar: boolean; cancelar: boolean; aprovar?: boolean; recusar?: boolean };
 }
 
 export interface HistoricoVaga {
@@ -87,24 +87,31 @@ export function json(metodo: string, dados: unknown): RequestInit {
   return { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados) };
 }
 
-export const ORDEM_STATUS: StatusVaga[] = ["ABERTA", "EM_TRIAGEM", "CONTRATADO", "AGUARDANDO_CONFIRMACAO", "CONCLUIDA", "CANCELADA"];
+export const ORDEM_STATUS: StatusVaga[] = ["AGUARDANDO_APROVACAO", "ABERTA", "EM_TRIAGEM", "CONTRATADO", "AGUARDANDO_CONFIRMACAO", "CONCLUIDA", "CANCELADA", "RECUSADA"];
+
+// Etapas antes do RH (aprovação do Admin Master): o perfil RH não vê.
+export const ANTES_DO_RH: StatusVaga[] = ["AGUARDANDO_APROVACAO", "RECUSADA"];
 
 export const NOME_STATUS: Record<StatusVaga, string> = {
+  AGUARDANDO_APROVACAO: "Aguardando aprovação",
   ABERTA: "Aberta",
   EM_TRIAGEM: "Em triagem",
   CONTRATADO: "Contratado",
   AGUARDANDO_CONFIRMACAO: "Aguardando confirmação",
   CONCLUIDA: "Concluída",
   CANCELADA: "Cancelada",
+  RECUSADA: "Recusada",
 };
 
 export const COR_STATUS: Record<StatusVaga, { cor: string; fundo: string; borda: string }> = {
+  AGUARDANDO_APROVACAO: { cor: "#fb923c", fundo: "rgba(251,146,60,0.12)", borda: "rgba(251,146,60,0.35)" },
   ABERTA: { cor: "#60a5fa", fundo: "rgba(96,165,250,0.12)", borda: "rgba(96,165,250,0.35)" },
   EM_TRIAGEM: { cor: "#a78bfa", fundo: "rgba(167,139,250,0.12)", borda: "rgba(167,139,250,0.35)" },
   CONTRATADO: { cor: "#34d399", fundo: "rgba(52,211,153,0.10)", borda: "rgba(52,211,153,0.35)" },
   AGUARDANDO_CONFIRMACAO: { cor: "#f59e0b", fundo: "rgba(245,158,11,0.12)", borda: "rgba(245,158,11,0.35)" },
   CONCLUIDA: { cor: "#22c55e", fundo: "rgba(34,197,94,0.10)", borda: "rgba(34,197,94,0.35)" },
   CANCELADA: { cor: "#8a8a8a", fundo: "rgba(255,255,255,0.04)", borda: "rgba(255,255,255,0.12)" },
+  RECUSADA: { cor: "#f87171", fundo: "rgba(248,113,113,0.10)", borda: "rgba(248,113,113,0.35)" },
 };
 
 export function dataBr(aaaaMmDd: string | null) {
