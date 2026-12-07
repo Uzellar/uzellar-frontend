@@ -37,6 +37,9 @@ interface Supervisor {
   porTurno: Record<Turno, number>;
   metas: Meta[];
   situacao: "ATINGIDA" | "ABAIXO" | "SEM_META";
+  // Tempo médio por visita, em minutos (07/12/2026). Pode não vir de um servidor mais antigo.
+  tempoMedioMin?: number | null;
+  porCondominio?: { condominioId: string; nome: string; visitas: number; tempoMedioMin: number | null }[];
 }
 interface CondominioSemana {
   condominioId: string;
@@ -46,7 +49,7 @@ interface CondominioSemana {
   ultima: { rotulo: string; supervisor: string; turno: Turno } | null;
   // Visitas concluídas do condomínio na semana (07/12/2026). Pode não vir
   // de um servidor mais antigo.
-  registros?: { dia: string; rotulo: string; hora: string; supervisor: string; turno: Turno }[];
+  registros?: { dia: string; rotulo: string; hora: string; fim?: string | null; duracaoMin?: number | null; supervisor: string; turno: Turno }[];
 }
 interface DadosGestao {
   individual: boolean;
@@ -87,6 +90,16 @@ const campo: CSSProperties = {
   colorScheme: "dark",
 };
 
+// Igual ao chaveNome do servidor: "João  Silva" = "joao silva".
+function chaveNome(nome: string) {
+  return (nome ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
+
 function hojeBrasilia() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }
@@ -100,6 +113,13 @@ function moverData(data: string, periodo: Periodo, passo: number) {
     d.setUTCMonth(d.getUTCMonth() + passo);
   }
   return d.toISOString().slice(0, 10);
+}
+
+// 38 → "38 min"; 75 → "1h 15min".
+function formatarMinutos(min?: number | null) {
+  if (min === null || min === undefined) return "—";
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}min`;
 }
 
 function Painel({ titulo, children, extra }: { titulo: string; children: ReactNode; extra?: ReactNode }) {
@@ -224,13 +244,18 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
 
   const individual = dados?.individual ?? false;
   const turnosComMeta: Turno[] = ["DIURNO", "NOTURNO"];
+  // Supervisor escolhido no filtro: mostra só as visitas dele (07/12/2026).
+  // Mesma comparação de nome do servidor (sem acento, maiúsculas e espaços extras).
+  const doFiltro = (r: { supervisor: string }) => !supervisor || chaveNome(r.supervisor) === supervisor;
   const faltamVisitar = dados ? dados.semana.condominios.filter((c) => !c.visitado) : [];
-  const jaVisitados = dados ? dados.semana.condominios.filter((c) => c.visitado) : [];
+  const visitadosSemana = dados ? dados.semana.condominios.filter((c) => c.visitado) : [];
+  const jaVisitados = supervisor ? visitadosSemana.filter((c) => (c.registros ?? []).some(doFiltro)) : visitadosSemana;
+  const visitadosPorOutros = visitadosSemana.length - jaVisitados.length;
   // Condomínios visitados no dia escolhido no filtro (data de referência).
   const diaRef = dados?.periodo.referencia ?? "";
   const visitadosNoDia = dados
     ? dados.semana.condominios
-        .map((c) => ({ c, doDia: (c.registros ?? []).filter((r) => r.dia === diaRef) }))
+        .map((c) => ({ c, doDia: (c.registros ?? []).filter((r) => r.dia === diaRef && doFiltro(r)) }))
         .filter((x) => x.doDia.length > 0)
     : [];
   const rotuloDiaRef = diaRef ? `${diaRef.slice(8, 10)}/${diaRef.slice(5, 7)}` : "";
@@ -387,7 +412,9 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                       <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>✓ {c.nome}</p>
                       {doDia.map((r, i) => (
                         <p key={i} style={{ margin: "3px 0 0", fontSize: 11, color: VERDE }}>
-                          {r.hora} · {r.supervisor} ({NOME_TURNO[r.turno]})
+                          {r.hora}
+                          {r.fim ? `–${r.fim}` : ""}
+                          {r.duracaoMin !== null && r.duracaoMin !== undefined ? ` (${formatarMinutos(r.duracaoMin)})` : ""} · {r.supervisor} ({NOME_TURNO[r.turno]})
                         </p>
                       ))}
                     </div>
@@ -439,13 +466,32 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                   )}
                 </div>
                 <div>
-                  <p style={{ fontSize: 13, fontWeight: 700, color: VERDE, margin: "0 0 8px", fontFamily: FONTES.corpo }}>🟢 Já visitados ({jaVisitados.length})</p>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: VERDE, margin: "0 0 8px", fontFamily: FONTES.corpo }}>
+                    🟢 {supervisor ? "Visitados por este supervisor" : "Já visitados"} ({jaVisitados.length})
+                  </p>
                   {jaVisitados.length === 0 ? (
-                    <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>Nenhum condomínio visitado ainda nesta semana.</p>
+                    <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>
+                      {supervisor ? "Este supervisor ainda não visitou nenhum condomínio nesta semana." : "Nenhum condomínio visitado ainda nesta semana."}
+                    </p>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       {jaVisitados.map((c) => {
-                        const diasVisita = [...new Set((c.registros ?? []).map((r) => r.rotulo))];
+                        const meus = (c.registros ?? []).filter(doFiltro);
+                        const diasVisita = [...new Set(meus.map((r) => r.rotulo))];
+                        if (supervisor) {
+                          return (
+                            <div
+                              key={c.condominioId}
+                              style={{ padding: "8px 12px", borderRadius: 10, background: VERDE_SUAVE, border: `1px solid ${VERDE_BORDA}`, fontFamily: FONTES.corpo }}
+                            >
+                              <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>✓ {c.nome}</p>
+                              <p style={{ margin: "2px 0 0", fontSize: 11, color: VERDE }}>
+                                {meus.length} visita{meus.length === 1 ? "" : "s"} dele
+                                {diasVisita.length > 0 ? ` · ${diasVisita.join(", ")}` : ""}
+                              </p>
+                            </div>
+                          );
+                        }
                         return (
                           <div
                             key={c.condominioId}
@@ -461,6 +507,11 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                         );
                       })}
                     </div>
+                  )}
+                  {supervisor && visitadosPorOutros > 0 && (
+                    <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "8px 0 0" }}>
+                      Outros {visitadosPorOutros} condomínio{visitadosPorOutros === 1 ? "" : "s"} desta lista já tiveram visita de outro supervisor nesta semana.
+                    </p>
                   )}
                 </div>
               </div>
@@ -484,6 +535,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                         <th style={{ padding: "6px 8px" }}>☀️ Diurno (meta {dados.metas.DIURNO}/dia)</th>
                         <th style={{ padding: "6px 8px" }}>🌙 Noturno (meta {dados.metas.NOTURNO}/dia)</th>
                         <th style={{ padding: "6px 8px", textAlign: "center" }}>Total</th>
+                        <th style={{ padding: "6px 8px", textAlign: "center" }}>⏱️ Tempo médio</th>
                         <th style={{ padding: "6px 8px" }}>Situação</th>
                       </tr>
                     </thead>
@@ -510,6 +562,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                                 {s.total}
                                 {s.porTurno.LIMPEZA > 0 && <div style={{ fontSize: 10, color: CORES.textoMuted, fontWeight: 400 }}>{s.porTurno.LIMPEZA} limpeza</div>}
                               </td>
+                              <td style={{ padding: "10px 8px", textAlign: "center", fontWeight: 700, whiteSpace: "nowrap" }}>{formatarMinutos(s.tempoMedioMin)}</td>
                               <td style={{ padding: "10px 8px" }}>
                                 {s.situacao === "SEM_META" ? (
                                   <span style={{ fontSize: 11, color: CORES.textoMuted }}>Sem meta (Limpeza)</span>
@@ -520,7 +573,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                             </tr>
                             {expandido && (
                               <tr>
-                                <td colSpan={5} style={{ padding: "0 8px 12px" }}>
+                                <td colSpan={6} style={{ padding: "0 8px 12px" }}>
                                   {s.metas.map((m) => (
                                     <div key={m.turno} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 6 }}>
                                       <span style={{ fontSize: 11, color: COR_TURNO[m.turno], width: 64 }}>{NOME_TURNO[m.turno]}</span>
@@ -551,6 +604,54 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
               <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "10px 0 0" }}>
                 A meta é por dia trabalhado (dias com pelo menos uma visita no turno). Plantão noturno: visitas da madrugada contam para a noite em que o plantão começou.
                 {periodo !== "dia" ? " Clique no supervisor para ver dia a dia." : ""}
+              </p>
+            </Painel>
+          </div>
+
+          {/* Tempo médio de cada supervisor em cada condomínio */}
+          <div style={{ marginBottom: 16 }}>
+            <Painel titulo={individual ? "⏱️ Meu tempo médio em cada condomínio" : "⏱️ Tempo médio de cada supervisor no condomínio"}>
+              {dados.supervisores.length === 0 ? (
+                <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>Nenhuma visita concluída no período.</p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  {dados.supervisores.map((s) => (
+                    <div key={s.chave} style={{ borderTop: `1px solid ${CORES.borda}`, paddingTop: 10 }}>
+                      <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 600, color: CORES.texto, fontFamily: FONTES.corpo }}>
+                        {s.nome}
+                        <span style={{ fontWeight: 400, color: CORES.textoSecundario }}>
+                          {" "}
+                          · média geral {formatarMinutos(s.tempoMedioMin)} por visita · {s.total} visita{s.total === 1 ? "" : "s"}
+                        </span>
+                      </p>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {(s.porCondominio ?? []).map((c) => (
+                          <span
+                            key={c.condominioId}
+                            style={{
+                              fontSize: 11,
+                              padding: "4px 10px",
+                              borderRadius: 999,
+                              background: "rgba(96,165,250,0.10)",
+                              border: "1px solid rgba(96,165,250,0.35)",
+                              color: CORES.texto,
+                              fontFamily: FONTES.corpo,
+                            }}
+                          >
+                            {c.nome}: <strong>{formatarMinutos(c.tempoMedioMin)}</strong>
+                            <span style={{ color: CORES.textoMuted }}>
+                              {" "}
+                              ({c.visitas} visita{c.visitas === 1 ? "" : "s"})
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "10px 0 0" }}>
+                Tempo de cada visita = do início até a conclusão. Média das visitas concluídas no período e nos filtros escolhidos acima.
               </p>
             </Painel>
           </div>
