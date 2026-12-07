@@ -143,7 +143,13 @@ const GRUPO_LAVACAO: Grupo = { titulo: "Lavação", itens: [{ rota: "/lavacao", 
 
 // Portal de RH (12/2026): perfil RH (só este menu), Admin Master e
 // supervisores com "Acesso ao Portal de RH".
-const GRUPO_RH: Grupo = { titulo: "Portal de RH", itens: [{ rota: "/rh/vagas", rotulo: "Gestão de vagas" }] };
+// Recrutamento (Ulrik Talentos, 12/2026): só perfil RH e Admin Master —
+// supervisores com acesso ao Portal de RH veem só a Gestão de vagas.
+function grupoRh(): Grupo {
+  const itens = [{ rota: "/rh/vagas", rotulo: "Gestão de vagas" }];
+  if (ehAdminMaster() || perfilEstaEm("RH")) itens.push({ rota: "/rh/recrutamento", rotulo: "Recrutamento" });
+  return { titulo: "Portal de RH", itens };
+}
 
 // Escola Ulrik / ZellarHub (12/2026): Admin Master (questões, QR Codes e
 // avaliações) e Supervisor do setor privado (avaliações dos condomínios dele).
@@ -162,7 +168,7 @@ export function gruposDoUsuario(): Grupo[] {
   let base = gruposPorPerfil();
   if (perfilEstaEm("RH") || ehSupervisorPublico()) return base;
   if (temAcessoLavacao()) base = inserirAntesDeConfiguracoes(base, GRUPO_LAVACAO);
-  if (temAcessoRh()) base = inserirAntesDeConfiguracoes(base, GRUPO_RH);
+  if (temAcessoRh()) base = inserirAntesDeConfiguracoes(base, grupoRh());
   if (ehAdminMaster() || perfilEstaEm("SUPERVISOR")) base = inserirAntesDeConfiguracoes(base, GRUPO_ESCOLA);
   return base;
 }
@@ -172,7 +178,7 @@ function gruposPorPerfil(): Grupo[] {
   if (ehSupervisorPublico()) return GRUPOS_SUPERVISOR_PUBLICO;
   if (perfilEstaEm("SUPERVISOR")) return GRUPOS_SUPERVISOR;
   if (perfilEstaEm("ESTOQUE")) return GRUPOS_ESTOQUE;
-  if (perfilEstaEm("RH")) return [GRUPO_RH];
+  if (perfilEstaEm("RH")) return [grupoRh()];
   return GRUPOS_BASICOS;
 }
 
