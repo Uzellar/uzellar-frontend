@@ -42,6 +42,7 @@ export const TELAS: Record<string, InfoTela> = {
   "/material-apoio": { icone: "📚", descricao: "Arquivos e treinamentos para consultar e baixar." },
   "/sugestoes": { icone: "💡", descricao: "Envie ou consulte ideias e sugestões." },
   "/lavacao": { icone: "🫧", descricao: "Programação e cronograma anual das lavações." },
+  "/escola": { icone: "🎓", descricao: "Provas dos colaboradores sobre o regimento e as normas, com nota e validação." },
   "/rh/vagas": { icone: "👥", descricao: "Abra vagas e acompanhe as contratações com o RH." },
   "/trocar-senha": { icone: "🔑", descricao: "Troque a sua senha de acesso." },
 };
