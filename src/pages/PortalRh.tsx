@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import NavAdmin from "../components/NavAdmin";
 import AvisosCelular from "../components/AvisosCelular";
 import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
+import { ehAdminMaster } from "../lib/api";
 import {
+  ANTES_DO_RH,
   COR_STATUS,
   NOME_STATUS,
   ORDEM_STATUS,
@@ -29,6 +31,8 @@ import {
 // contratado com a previsão de início. Na data de início, a vaga passa
 // sozinha para "Aguardando confirmação" e o supervisor confirma se a
 // pessoa começou; se não começou, volta para a triagem do RH.
+// Vaga aberta por supervisor nasce "Aguardando aprovação": o Admin Master
+// (Filipi/Eder) aprova (vai para o RH) ou recusa com motivo.
 
 type Filtro = StatusVaga | "ATIVAS" | "TODAS";
 
@@ -341,7 +345,7 @@ function Detalhe({ id, aoFechar, aoMudar }: { id: string; aoFechar: () => void; 
   const [vaga, setVaga] = useState<Vaga | null>(null);
   const [historico, setHistorico] = useState<HistoricoVaga[]>([]);
   const [erro, setErro] = useState<string | null>(null);
-  const [modo, setModo] = useState<"ver" | "contratado" | "cancelar" | "naoVeio">("ver");
+  const [modo, setModo] = useState<"ver" | "contratado" | "cancelar" | "naoVeio" | "recusar">("ver");
   const [ocupado, setOcupado] = useState(false);
   const [contratadoNome, setContratadoNome] = useState("");
   const [contratadoTelefone, setContratadoTelefone] = useState("");
@@ -410,6 +414,19 @@ function Detalhe({ id, aoFechar, aoMudar }: { id: string; aoFechar: () => void; 
             <span style={{ fontSize: 13, color: CORES.textoSecundario }}>{vaga.postoNome}</span>
           </div>
 
+          {vaga.status === "AGUARDANDO_APROVACAO" && vaga.acoes.aprovar && modo === "ver" && (
+            <div style={{ border: "1px solid rgba(251,146,60,0.4)", background: "rgba(251,146,60,0.10)", borderRadius: 12, padding: "12px 14px", marginBottom: 14 }}>
+              <p style={{ margin: "0 0 10px", fontSize: 14, color: CORES.texto, fontWeight: 600 }}>Esta vaga aguarda sua aprovação. Aprovada, ela segue para o RH.</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {botao("✅ Aprovar e enviar ao RH", () => acao("aprovar"), false, "#16a34a")}
+                {vaga.acoes.recusar && botao("❌ Recusar", () => setModo("recusar"))}
+              </div>
+            </div>
+          )}
+          {vaga.status === "AGUARDANDO_APROVACAO" && !vaga.acoes.aprovar && (
+            <p style={{ fontSize: 13, color: "#fb923c", margin: "0 0 14px" }}>🕓 Aguardando a aprovação do administrador. Depois de aprovada, a vaga segue para o RH.</p>
+          )}
+
           {vaga.status === "AGUARDANDO_CONFIRMACAO" && vaga.acoes.confirmar && modo === "ver" && (
             <div style={{ border: "1px solid rgba(245,158,11,0.4)", background: "rgba(245,158,11,0.10)", borderRadius: 12, padding: "12px 14px", marginBottom: 14 }}>
               <p style={{ margin: "0 0 10px", fontSize: 14, color: CORES.texto, fontWeight: 600 }}>
@@ -436,7 +453,7 @@ function Detalhe({ id, aoFechar, aoMudar }: { id: string; aoFechar: () => void; 
           <Linha r="Contratado" v={vaga.contratadoNome ? `${vaga.contratadoNome}${vaga.contratadoTelefone ? ` · ${vaga.contratadoTelefone}` : ""}` : ""} />
           <Linha r="Previsão de início" v={dataBr(vaga.previsaoInicio)} />
           <Linha r="Observação do RH" v={vaga.observacaoRh} />
-          <Linha r="Cancelamento" v={vaga.motivoCancelamento ? `${vaga.motivoCancelamento} (${vaga.canceladaPorNome ?? ""})` : ""} />
+          <Linha r={vaga.status === "RECUSADA" ? "Recusa" : "Cancelamento"} v={vaga.motivoCancelamento ? `${vaga.motivoCancelamento} (${vaga.canceladaPorNome ?? ""})` : ""} />
 
           {modo === "contratado" && (
             <div style={{ marginTop: 16 }}>
@@ -471,15 +488,18 @@ function Detalhe({ id, aoFechar, aoMudar }: { id: string; aoFechar: () => void; 
             </div>
           )}
 
-          {(modo === "cancelar" || modo === "naoVeio") && (
+          {(modo === "cancelar" || modo === "naoVeio" || modo === "recusar") && (
             <div style={{ marginTop: 16 }}>
-              <span style={rotulo}>{modo === "cancelar" ? "Motivo do cancelamento *" : "Observação (opcional)"}</span>
+              <span style={rotulo}>{modo === "cancelar" ? "Motivo do cancelamento *" : modo === "recusar" ? "Motivo da recusa *" : "Observação (opcional)"}</span>
               <textarea style={areaTexto} value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} autoFocus />
               {modo === "naoVeio" && <p style={{ fontSize: 12, color: CORES.textoMuted, margin: "6px 0 0" }}>A vaga volta para a triagem e o RH recebe um aviso.</p>}
+              {modo === "recusar" && <p style={{ fontSize: 12, color: CORES.textoMuted, margin: "6px 0 0" }}>A vaga não vai para o RH. O supervisor recebe o aviso com o motivo.</p>}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end", marginTop: 10 }}>
                 {botao("Voltar", () => setModo("ver"))}
                 {modo === "cancelar"
                   ? botao("Cancelar vaga", () => (motivo.trim() ? acao("cancelar", { motivo: motivo.trim() }) : setErro("Informe o motivo.")), false, "#dc2626")
+                  : modo === "recusar"
+                  ? botao("Recusar vaga", () => (motivo.trim() ? acao("recusar", { motivo: motivo.trim() }) : setErro("Informe o motivo da recusa.")), false, "#dc2626")
                   : botao("Confirmar: não compareceu", () => acao("confirmacao", { compareceu: false, observacao: motivo.trim() || undefined }), false, "#dc2626")}
               </div>
             </div>
@@ -564,7 +584,9 @@ export default function PortalRh() {
     );
   }, [busca, vagas]);
 
-  const ativas = (contagem.ABERTA ?? 0) + (contagem.EM_TRIAGEM ?? 0) + (contagem.CONTRATADO ?? 0) + (contagem.AGUARDANDO_CONFIRMACAO ?? 0);
+  const master = ehAdminMaster();
+  const statusVisiveis = acesso?.rh && !master ? ORDEM_STATUS.filter((s) => !ANTES_DO_RH.includes(s)) : ORDEM_STATUS;
+  const ativas = (contagem.AGUARDANDO_APROVACAO ?? 0) + (contagem.ABERTA ?? 0) + (contagem.EM_TRIAGEM ?? 0) + (contagem.CONTRATADO ?? 0) + (contagem.AGUARDANDO_CONFIRMACAO ?? 0);
   const total = Object.values(contagem).reduce((a, b) => a + b, 0);
 
   if (acesso && !acesso.acesso) {
@@ -615,7 +637,7 @@ export default function PortalRh() {
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 14px", fontFamily: FONTES.corpo }}>
             {acesso?.rh
               ? "Vagas abertas pelos supervisores: faça a triagem, informe o contratado e acompanhe até o início."
-              : "Abra vagas para o RH e acompanhe até o contratado começar no posto."}
+              : "Abra vagas para o RH e acompanhe até o contratado começar no posto. A vaga passa pela aprovação do administrador antes de ir ao RH."}
           </p>
 
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
@@ -626,6 +648,15 @@ export default function PortalRh() {
             )}
             <AvisosCelular />
           </div>
+
+          {master && (contagem.AGUARDANDO_APROVACAO ?? 0) > 0 && (
+            <div style={{ border: "1px solid rgba(251,146,60,0.4)", background: "rgba(251,146,60,0.10)", borderRadius: 12, padding: "10px 14px", marginBottom: 14, fontSize: 13, color: CORES.texto }}>
+              🕓 {contagem.AGUARDANDO_APROVACAO} vaga(s) aguardando sua aprovação.{" "}
+              <button type="button" onClick={() => setFiltro("AGUARDANDO_APROVACAO")} style={{ background: "none", border: "none", color: "#fb923c", fontWeight: 700, cursor: "pointer", padding: 0 }}>
+                Ver agora
+              </button>
+            </div>
+          )}
 
           {(contagem.AGUARDANDO_CONFIRMACAO ?? 0) > 0 && !acesso?.rh && (
             <div style={{ border: "1px solid rgba(245,158,11,0.4)", background: "rgba(245,158,11,0.10)", borderRadius: 12, padding: "10px 14px", marginBottom: 14, fontSize: 13, color: CORES.texto }}>
@@ -638,7 +669,7 @@ export default function PortalRh() {
 
           <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6, marginBottom: 10 }}>
             {chip("ATIVAS", "Em andamento", ativas)}
-            {ORDEM_STATUS.map((s) => chip(s, NOME_STATUS[s], contagem[s] ?? 0))}
+            {statusVisiveis.map((s) => chip(s, NOME_STATUS[s], contagem[s] ?? 0))}
             {chip("TODAS", "Todas", total)}
           </div>
 
