@@ -44,6 +44,9 @@ interface CondominioSemana {
   visitas: number;
   visitado: boolean;
   ultima: { rotulo: string; supervisor: string; turno: Turno } | null;
+  // Visitas concluídas do condomínio na semana (07/12/2026). Pode não vir
+  // de um servidor mais antigo.
+  registros?: { dia: string; rotulo: string; hora: string; supervisor: string; turno: Turno }[];
 }
 interface DadosGestao {
   individual: boolean;
@@ -179,7 +182,6 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
-  const [soPendentes, setSoPendentes] = useState(true);
 
   const carregar = useCallback(
     (silencioso = false) => {
@@ -222,7 +224,18 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
 
   const individual = dados?.individual ?? false;
   const turnosComMeta: Turno[] = ["DIURNO", "NOTURNO"];
-  const condominiosLista = dados ? (soPendentes ? dados.semana.condominios.filter((c) => !c.visitado) : dados.semana.condominios) : [];
+  const faltamVisitar = dados ? dados.semana.condominios.filter((c) => !c.visitado) : [];
+  const jaVisitados = dados ? dados.semana.condominios.filter((c) => c.visitado) : [];
+  // Condomínios visitados no dia escolhido no filtro (data de referência).
+  const diaRef = dados?.periodo.referencia ?? "";
+  const visitadosNoDia = dados
+    ? dados.semana.condominios
+        .map((c) => ({ c, doDia: (c.registros ?? []).filter((r) => r.dia === diaRef) }))
+        .filter((x) => x.doDia.length > 0)
+    : [];
+  const rotuloDiaRef = diaRef ? `${diaRef.slice(8, 10)}/${diaRef.slice(5, 7)}` : "";
+  const ehHoje = diaRef === dados?.periodo.hoje;
+  const percentualSemana = dados && dados.semana.total ? Math.round((dados.semana.visitados / dados.semana.total) * 100) : 0;
   const comparativo = (dados?.supervisores ?? []).map((s) => ({ nome: s.nome.split(" ").slice(0, 2).join(" "), ...s.porTurno }));
   const tooltipEstilo = { contentStyle: { background: "#1a1a1a", border: `1px solid ${CORES.borda}`, borderRadius: 10, fontSize: 12 }, labelStyle: { color: CORES.texto } };
 
@@ -355,6 +368,106 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
               valor={`${dados.semana.pendentes}/${dados.semana.total}`}
               cor={dados.semana.pendentes ? CORES.vermelho : VERDE}
             />
+          </div>
+
+          {/* Condomínios visitados no dia escolhido */}
+          <div style={{ marginBottom: 16 }}>
+            <Painel titulo={`✅ Condomínios visitados ${ehHoje ? "hoje" : "no dia"} — ${rotuloDiaRef} (${visitadosNoDia.length})`}>
+              {visitadosNoDia.length === 0 ? (
+                <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>
+                  Nenhuma visita concluída {ehHoje ? "hoje" : "neste dia"} nos condomínios listados.
+                </p>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
+                  {visitadosNoDia.map(({ c, doDia }) => (
+                    <div
+                      key={c.condominioId}
+                      style={{ padding: "10px 12px", borderRadius: 12, background: VERDE_SUAVE, border: `1px solid ${VERDE_BORDA}`, fontFamily: FONTES.corpo }}
+                    >
+                      <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>✓ {c.nome}</p>
+                      {doDia.map((r, i) => (
+                        <p key={i} style={{ margin: "3px 0 0", fontSize: 11, color: VERDE }}>
+                          {r.hora} · {r.supervisor} ({NOME_TURNO[r.turno]})
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "10px 0 0" }}>
+                Use a data no filtro acima para ver outro dia. Plantão noturno: visita da madrugada aparece na noite em que o plantão começou.
+              </p>
+            </Painel>
+          </div>
+
+          {/* Controle semanal: falta visitar x já visitados */}
+          <div style={{ marginBottom: 16 }}>
+            <Painel titulo={`📅 Controle semanal de condomínios — ${dados.semana.rotulo}${dados.semana.encerrada ? " (encerrada)" : " (semana vigente)"}`}>
+              <div style={{ margin: "-4px 0 12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: CORES.textoSecundario, fontFamily: FONTES.corpo, marginBottom: 6 }}>
+                  <span>
+                    <strong style={{ color: VERDE }}>{dados.semana.visitados} visitados</strong> ·{" "}
+                    <strong style={{ color: dados.semana.pendentes ? CORES.vermelho : VERDE }}>{dados.semana.pendentes} faltam</strong> · {dados.semana.total} no total
+                  </span>
+                  <span>{percentualSemana}%</span>
+                </div>
+                <div style={{ height: 8, borderRadius: 999, background: CORES.vermelhoSuave, border: `1px solid ${CORES.vermelhoBorda}`, overflow: "hidden" }}>
+                  <div style={{ width: `${percentualSemana}%`, height: "100%", background: VERDE }} />
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: CORES.vermelho, margin: "0 0 8px", fontFamily: FONTES.corpo }}>
+                    🔴 Falta visitar ({faltamVisitar.length})
+                  </p>
+                  {faltamVisitar.length === 0 ? (
+                    <p style={{ fontSize: 12, color: VERDE, margin: 0 }}>Nenhum condomínio pendente nesta semana.</p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {faltamVisitar.map((c) => (
+                        <div
+                          key={c.condominioId}
+                          style={{ padding: "8px 12px", borderRadius: 10, background: CORES.vermelhoSuave, border: `1px solid ${CORES.vermelhoBorda}`, fontFamily: FONTES.corpo }}
+                        >
+                          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>{c.nome}</p>
+                          <p style={{ margin: "2px 0 0", fontSize: 11, fontWeight: 700, color: CORES.vermelho }}>
+                            ⚠ Visita semanal pendente{dados.semana.encerrada ? " — semana encerrada sem visita" : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: VERDE, margin: "0 0 8px", fontFamily: FONTES.corpo }}>🟢 Já visitados ({jaVisitados.length})</p>
+                  {jaVisitados.length === 0 ? (
+                    <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>Nenhum condomínio visitado ainda nesta semana.</p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {jaVisitados.map((c) => {
+                        const diasVisita = [...new Set((c.registros ?? []).map((r) => r.rotulo))];
+                        return (
+                          <div
+                            key={c.condominioId}
+                            style={{ padding: "8px 12px", borderRadius: 10, background: VERDE_SUAVE, border: `1px solid ${VERDE_BORDA}`, fontFamily: FONTES.corpo }}
+                          >
+                            <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>✓ {c.nome}</p>
+                            <p style={{ margin: "2px 0 0", fontSize: 11, color: VERDE }}>
+                              {c.visitas} visita{c.visitas === 1 ? "" : "s"}
+                              {diasVisita.length > 0 ? ` · ${diasVisita.join(", ")}` : ""}
+                              {c.ultima ? ` · última: ${c.ultima.supervisor} (${NOME_TURNO[c.ultima.turno]})` : ""}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "12px 0 0" }}>
+                Mínimo de 1 visita concluída por semana em cada condomínio ativo (qualquer turno, inclusive Limpeza). A apuração recomeça toda segunda-feira.
+              </p>
+            </Painel>
           </div>
 
           {/* Metas por supervisor */}
@@ -501,70 +614,6 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
               </Painel>
             )}
           </div>
-
-          {/* Controle semanal de condomínios */}
-          <Painel
-            titulo={`Controle semanal de condomínios — ${dados.semana.rotulo}${dados.semana.encerrada ? " (encerrada)" : " (semana vigente)"}`}
-            extra={
-              <div style={{ display: "flex", gap: 6 }}>
-                {[
-                  { v: true, t: `Pendentes (${dados.semana.pendentes})` },
-                  { v: false, t: `Todos (${dados.semana.total})` },
-                ].map((o) => (
-                  <button
-                    key={String(o.v)}
-                    type="button"
-                    onClick={() => setSoPendentes(o.v)}
-                    style={{
-                      fontSize: 12,
-                      padding: "4px 10px",
-                      borderRadius: 999,
-                      cursor: "pointer",
-                      fontFamily: FONTES.corpo,
-                      background: soPendentes === o.v ? "rgba(96,165,250,0.14)" : "transparent",
-                      border: `1px solid ${soPendentes === o.v ? "rgba(96,165,250,0.5)" : CORES.borda}`,
-                      color: soPendentes === o.v ? CORES.texto : CORES.textoSecundario,
-                    }}
-                  >
-                    {o.t}
-                  </button>
-                ))}
-              </div>
-            }
-          >
-            <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "-6px 0 12px" }}>
-              Mínimo de 1 visita concluída por semana em cada condomínio ativo (qualquer turno, inclusive Limpeza). A apuração recomeça toda segunda-feira.
-            </p>
-            {condominiosLista.length === 0 ? (
-              <p style={{ fontSize: 12, color: VERDE, margin: 0 }}>{soPendentes ? "Nenhum condomínio pendente nesta semana." : "Nenhum condomínio."}</p>
-            ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8 }}>
-                {condominiosLista.map((c) => (
-                  <div
-                    key={c.condominioId}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: 12,
-                      background: c.visitado ? VERDE_SUAVE : CORES.vermelhoSuave,
-                      border: `1px solid ${c.visitado ? VERDE_BORDA : CORES.vermelhoBorda}`,
-                      fontFamily: FONTES.corpo,
-                    }}
-                  >
-                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>{c.nome}</p>
-                    {c.visitado && c.ultima ? (
-                      <p style={{ margin: "3px 0 0", fontSize: 11, color: VERDE }}>
-                        ✓ {c.visitas} visita{c.visitas === 1 ? "" : "s"} · última {c.ultima.rotulo} · {c.ultima.supervisor} ({NOME_TURNO[c.ultima.turno]})
-                      </p>
-                    ) : (
-                      <p style={{ margin: "3px 0 0", fontSize: 11, fontWeight: 700, color: CORES.vermelho }}>
-                        ⚠ Visita semanal pendente{dados.semana.encerrada ? " — semana encerrada sem visita" : ""}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Painel>
         </div>
       )}
     </div>
