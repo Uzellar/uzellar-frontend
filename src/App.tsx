@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { API_URL, authHeaders, getToken, getPerfil, getSetor, setSetor, ehAdminMaster, ehSupervisorPublico, perfilEstaEm, guardarRetorno } from "./lib/api";
+import { API_URL, authHeaders, getToken, getPerfil, getSetor, setSetor, ehAdminMaster, ehCliente, ehSupervisorPublico, perfilEstaEm, guardarRetorno } from "./lib/api";
 import Login from "./pages/Login";
 import SolicitacaoForm from "./pages/SolicitacaoForm";
 import Dashboard from "./pages/Dashboard";
@@ -40,6 +40,8 @@ import Anotacoes from "./pages/Anotacoes";
 import Lavacao from "./pages/Lavacao";
 import PortalRh from "./pages/PortalRh";
 import Atalhos from "./pages/Atalhos";
+import PortalCliente from "./pages/PortalCliente";
+import ClientesPortal from "./pages/ClientesPortal";
 import RastreioLocalizacao from "./components/RastreioLocalizacao";
 
 // Rotas protegidas (painel administrativo) exigem login — se não
@@ -59,6 +61,7 @@ function RotaProtegida({ children }: { children: JSX.Element }) {
 // Desde 12/2026 todos abrem na tela de Atalhos (guia de navegação),
 // menos o Supervisor do setor público, que só tem as requisições.
 function TelaInicial() {
+  if (ehCliente()) return <Navigate to="/portal" replace />;
   if (ehSupervisorPublico()) return <Navigate to="/estoque/requisicoes" replace />;
   return <Navigate to="/inicio" replace />;
 }
@@ -117,6 +120,18 @@ function TravaSetorPublico() {
   return null;
 }
 
+// Portal do Cliente (12/2026): o cliente (perfil CLIENTE) só usa o portal
+// e a troca de senha. Qualquer outra tela leva para o portal (o servidor
+// também recusa as rotas internas para esse perfil).
+const ROTAS_CLIENTE = ["/portal", "/trocar-senha", "/login", "/atender/"];
+function TravaCliente() {
+  const { pathname } = useLocation();
+  if (ehCliente() && !ROTAS_CLIENTE.some((r) => pathname.startsWith(r))) {
+    return <Navigate to="/portal" replace />;
+  }
+  return null;
+}
+
 const PERFIS_ESTOQUE = ["ADMIN_MASTER", "ESTOQUE"];
 // Requisições: o Supervisor também acessa (só as próprias).
 const PERFIS_REQUISICOES = ["ADMIN_MASTER", "ESTOQUE", "SUPERVISOR"];
@@ -127,6 +142,7 @@ export default function App() {
       {/* Localização da equipe: envia a posição do supervisor com o app aberto */}
       <RastreioLocalizacao />
       <TravaSetorPublico />
+      <TravaCliente />
       <Routes>
         {/* Pública — sem login, é o que o morador usa */}
         <Route path="/atender/:condominioId" element={<SolicitacaoForm />} />
@@ -296,6 +312,23 @@ export default function App() {
 
         {/* Painel administrativo */}
         <Route path="/login" element={<Login />} />
+        {/* Portal do Cliente (12/2026) */}
+        <Route
+          path="/portal"
+          element={
+            <RotaComPerfil perfis={["CLIENTE"]}>
+              <PortalCliente />
+            </RotaComPerfil>
+          }
+        />
+        <Route
+          path="/clientes-portal"
+          element={
+            <RotaAdminMaster>
+              <ClientesPortal />
+            </RotaAdminMaster>
+          }
+        />
         {/* "/dashboard" é a entrada do app (login, ícone instalado): manda
             cada perfil para a sua tela inicial (12/11/2026). */}
         <Route
