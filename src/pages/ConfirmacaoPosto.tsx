@@ -417,6 +417,7 @@ function JanelaCobertura({
   postoId,
   data,
   status,
+  semCobertura = false,
   onFechar,
   onSalvo,
 }: {
@@ -424,6 +425,7 @@ function JanelaCobertura({
   postoId: string;
   data: string;
   status: "FALTA" | "VAGO" | "FERIAS";
+  semCobertura?: boolean; // Reserva Técnica (12/2026): falta/férias da reserva não têm cobertura
   onFechar: () => void;
   onSalvo: () => void;
 }) {
@@ -443,6 +445,20 @@ function JanelaCobertura({
 
   const salvar = async () => {
     setErro(null);
+    if (semCobertura) {
+      setSalvando(true);
+      try {
+        await apiPostos("/registros", {
+          method: "POST",
+          body: JSON.stringify({ colaboradorId: linha.id, data, status, ...(obs.trim() ? { observacao: obs.trim() } : {}) }),
+        });
+        onSalvo();
+      } catch (e) {
+        setErro((e as Error).message);
+        setSalvando(false);
+      }
+      return;
+    }
     if (!tipo) return setErro("Escolha quem cobriu.");
     if (tipo === "RESERVA" && !reservaId) return setErro("Escolha a pessoa da Reserva Técnica.");
     if (tipo === "FT" && !ftId) return setErro("Escolha o colaborador que fez a FT.");
@@ -489,6 +505,9 @@ function JanelaCobertura({
             ? `No lugar de ${linha.substituiNome}.`
             : "Registre quem cobriu o posto neste dia."}
       </p>
+      {semCobertura ? (
+        <p className="text-[11px] text-white/50 mt-2 mb-0">Reserva Técnica não tem cobertura: fica registrado só {status === "FERIAS" ? "as férias" : status === "VAGO" ? "que a vaga está aberta" : "a falta"}.</p>
+      ) : (
       <EscolhaCobertura
         data={data}
         postoId={postoId}
@@ -512,11 +531,12 @@ function JanelaCobertura({
         valorFree={valorFree}
         setValorFree={setValorFree}
       />
+      )}
       <Rotulo>Observação (opcional)</Rotulo>
       <textarea value={obs} onChange={(e) => setObs(e.target.value)} maxLength={500} rows={2} className={`${estiloCampo} h-auto py-2`} />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
       <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
-        {salvando ? "Salvando..." : status === "FALTA" ? "Registrar falta" : status === "FERIAS" ? "Registrar férias" : "Registrar cobertura"}
+        {salvando ? "Salvando..." : status === "FALTA" ? "Registrar falta" : status === "FERIAS" ? "Registrar férias" : semCobertura ? "Registrar vaga em aberto" : "Registrar cobertura"}
       </button>
     </Janela>
   );
@@ -1014,6 +1034,7 @@ function JanelaRecolhimento({
   postoId,
   data,
   demissao = false,
+  semCobertura = false,
   onFechar,
   onSalvo,
 }: {
@@ -1021,6 +1042,7 @@ function JanelaRecolhimento({
   postoId: string;
   data: string;
   demissao?: boolean;
+  semCobertura?: boolean; // Reserva Técnica (12/2026): sem cobertura no dia
   onFechar: () => void;
   onSalvo: () => void;
 }) {
@@ -1090,6 +1112,10 @@ function JanelaRecolhimento({
       <p className="text-xs text-white/60 m-0">
         {linha.nome} {demissao ? "foi demitido(a) e sai" : "sai"} do posto. O último dia dele(a) é {dataBr(data)}. A nova pessoa assume com a mesma escala e o mesmo horário.
       </p>
+      {semCobertura ? (
+        <p className="text-[11px] text-white/50 mt-2 mb-0">Reserva Técnica não tem cobertura: fica registrada só a {demissao ? "demissão" : "saída"}.</p>
+      ) : (
+      <>
       <p className="text-[11px] text-white/50 mt-2 mb-0">
         {demissao
           ? `Quem cobriu o posto em ${dataBr(data)}? Reserva Técnica, FT, Freelancer ou o Iniciante que ficou com a vaga.`
@@ -1123,6 +1149,8 @@ function JanelaRecolhimento({
         <button type="button" onClick={() => setTipo(null)} className="text-[11px] text-white/60 underline mt-2">
           Ninguém cobriu (limpar)
         </button>
+      )}
+      </>
       )}
       <Rotulo>{tipo === "INICIANTE" ? "Iniciante que assumiu o posto" : "Nova pessoa no posto"}</Rotulo>
       <CampoNovaPessoa
@@ -2367,7 +2395,7 @@ function CartaoColaborador({
             className="h-11 rounded-lg text-xs font-bold"
             style={{ background: CORES_STATUS.vermelho.fundo, border: `1px solid ${CORES_STATUS.vermelho.borda}`, color: CORES_STATUS.vermelho.texto }}
           >
-            {reg ? "Alterar cobertura" : "Registrar cobertura"}
+            {reserva ? (reg ? "Alterar" : "Registrar vaga em aberto") : reg ? "Alterar cobertura" : "Registrar cobertura"}
           </button>
           <button type="button" onClick={() => onAcao({ tipo: "iniciante", linha })} className="h-11 rounded-lg text-xs font-bold border border-white/15 text-white/80">
             Informar iniciante
@@ -3022,13 +3050,13 @@ export default function ConfirmacaoPosto() {
         </div>
       </div>
 
-      {acao?.tipo === "cobertura" && <JanelaCobertura linha={acao.linha} postoId={postoId ?? ""} data={data} status={acao.status} onFechar={fecharAcao} onSalvo={salvoAcao} />}
+      {acao?.tipo === "cobertura" && <JanelaCobertura linha={acao.linha} postoId={postoId ?? ""} data={data} status={acao.status} semCobertura={dia?.posto.tipo === "RESERVA"} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "reservaDestino" && <JanelaReservaDestino linha={acao.linha} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "apoio" && (
         <JanelaApoio postoId={acao.posto.id} postoNome={acao.posto.nome} data={data} aba={aba} onFechar={fecharAcao} onSalvo={salvoAcao} />
       )}
-      {acao?.tipo === "recolhimento" && <JanelaRecolhimento linha={acao.linha} postoId={postoId ?? ""} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
-      {acao?.tipo === "demissao" && <JanelaRecolhimento demissao linha={acao.linha} postoId={postoId ?? ""} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
+      {acao?.tipo === "recolhimento" && <JanelaRecolhimento linha={acao.linha} postoId={postoId ?? ""} data={data} semCobertura={dia?.posto.tipo === "RESERVA"} onFechar={fecharAcao} onSalvo={salvoAcao} />}
+      {acao?.tipo === "demissao" && <JanelaRecolhimento demissao linha={acao.linha} postoId={postoId ?? ""} data={data} semCobertura={dia?.posto.tipo === "RESERVA"} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "iniciante" && <JanelaIniciante linha={acao.linha} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "remanejar" && (
         <JanelaRemanejar
