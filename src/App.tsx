@@ -44,6 +44,7 @@ import EscolaUlrik from "./pages/EscolaUlrik";
 import Atalhos from "./pages/Atalhos";
 import PortalCliente from "./pages/PortalCliente";
 import ClientesPortal from "./pages/ClientesPortal";
+import Recrutamento from "./pages/Recrutamento";
 import RastreioLocalizacao from "./components/RastreioLocalizacao";
 
 // Rotas protegidas (painel administrativo) exigem login — se não
@@ -231,6 +232,16 @@ export default function App() {
             <RotaProtegida>
               <PortalRh />
             </RotaProtegida>
+          }
+        />
+        {/* Portal de RH — Recrutamento (Ulrik Talentos, 12/2026): só RH e
+            Admin Master (o servidor também recusa os demais perfis). */}
+        <Route
+          path="/rh/recrutamento"
+          element={
+            <RotaComPerfil perfis={["ADMIN_MASTER", "RH"]}>
+              <Recrutamento />
+            </RotaComPerfil>
           }
         />
         <Route
