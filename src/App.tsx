@@ -39,6 +39,8 @@ import EquipamentosPosto from "./pages/EquipamentosPosto";
 import Anotacoes from "./pages/Anotacoes";
 import Lavacao from "./pages/Lavacao";
 import PortalRh from "./pages/PortalRh";
+import EscolaProva from "./pages/EscolaProva";
+import EscolaUlrik from "./pages/EscolaUlrik";
 import Atalhos from "./pages/Atalhos";
 import PortalCliente from "./pages/PortalCliente";
 import ClientesPortal from "./pages/ClientesPortal";
@@ -97,7 +99,7 @@ function RotaVisita({ children }: { children: JSX.Element }) {
 // Qualquer outra tela leva para as requisições (o servidor também recusa).
 // Também confere o setor atual no servidor ao abrir o app (o Master pode
 // ter mudado o setor depois do login) e recarrega se mudou.
-const ROTAS_SUPERVISOR_PUBLICO = ["/estoque/requisicoes", "/trocar-senha", "/login", "/atender/"];
+const ROTAS_SUPERVISOR_PUBLICO = ["/estoque/requisicoes", "/trocar-senha", "/login", "/atender/", "/escola/"];
 function TravaSetorPublico() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -123,7 +125,7 @@ function TravaSetorPublico() {
 // Portal do Cliente (12/2026): o cliente (perfil CLIENTE) só usa o portal
 // e a troca de senha. Qualquer outra tela leva para o portal (o servidor
 // também recusa as rotas internas para esse perfil).
-const ROTAS_CLIENTE = ["/portal", "/trocar-senha", "/login", "/atender/"];
+const ROTAS_CLIENTE = ["/portal", "/trocar-senha", "/login", "/atender/", "/escola/"];
 function TravaCliente() {
   const { pathname } = useLocation();
   if (ehCliente() && !ROTAS_CLIENTE.some((r) => pathname.startsWith(r))) {
@@ -146,6 +148,16 @@ export default function App() {
       <Routes>
         {/* Pública — sem login, é o que o morador usa */}
         <Route path="/atender/:condominioId" element={<SolicitacaoForm />} />
+        {/* Escola Ulrik (12/2026): prova do colaborador pelo QR Code — sem login */}
+        <Route path="/escola/:condominioId" element={<EscolaProva />} />
+        <Route
+          path="/escola"
+          element={
+            <RotaProtegida>
+              <EscolaUlrik />
+            </RotaProtegida>
+          }
+        />
 
         {/* Visita da supervisão — exige login (Supervisor do setor Privado ou Admin Master) */}
         <Route
