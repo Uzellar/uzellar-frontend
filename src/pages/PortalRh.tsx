@@ -584,7 +584,7 @@ export default function PortalRh() {
     );
   }, [busca, vagas]);
 
-  const master = ehAdminMaster();
+  const master = ehAdminMaster() || !!acesso?.master;
   const statusVisiveis = acesso?.rh && !master ? ORDEM_STATUS.filter((s) => !ANTES_DO_RH.includes(s)) : ORDEM_STATUS;
   const ativas = (contagem.AGUARDANDO_APROVACAO ?? 0) + (contagem.ABERTA ?? 0) + (contagem.EM_TRIAGEM ?? 0) + (contagem.CONTRATADO ?? 0) + (contagem.AGUARDANDO_CONFIRMACAO ?? 0);
   const total = Object.values(contagem).reduce((a, b) => a + b, 0);
