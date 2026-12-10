@@ -1,322 +1,177 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
-import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
-import { ehAdminMaster } from "../lib/api";
-import { apiRh, dataBr, dataHoraBr, hojeBrasilia, json } from "../lib/rh";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import "./Recrutamento.css";
+import logoTalentos from "../assets/ulrik-talentos-logo.jpg";
+import { ehAdminMaster, getPerfil } from "../lib/api";
+import { apiRh, dataHoraBr, hojeBrasilia, json } from "../lib/rh";
+import { aplicarTema, getTema, setTema } from "../lib/tema";
+import { FRASES, FRASES_DIA_SEMANA } from "../lib/talentosFrases";
 import {
-  COR_CONTATO,
-  COR_ETAPA,
-  NOMES_NUMEROS,
+  CATEGORIAS,
+  acharCombinado,
   apiRecrutamento,
   type CandidatoDetalhe,
   type CandidatoLista,
+  type CategoriaEvento,
+  type Equipe,
   type Etapa,
+  type ItemAgenda,
   type MensagemPronta,
   type Modelo,
   type OpcoesRecrutamento,
+  type OrdemImplantacao,
   type Painel,
   type PessoaBusca,
+  type PostoOrdem,
+  type ResumoAgenda,
   type Semana,
   type StatusContato,
   type VagaRecrutamento,
 } from "../lib/recrutamento";
 
-// PORTAL DE RH — RECRUTAMENTO (Ulrik Talentos), Fase 1 (12/2026).
-// Só perfil RH e Administrador Master (Filipi e Eder). O candidato entra
-// numa vaga da Gestão de vagas (depois da aprovação), passa pelo funil
-// (Triagem → Entrevista RH → Entrevista gestor → Proposta → Admissão →
-// Contratado) e cada movimento fica no histórico. "Informar contratado na
-// vaga" usa o fluxo da Gestão de vagas (avisa o supervisor).
+// PORTAL DE RH — ULRIK TALENTOS (12/2026), no visual do protótipo da
+// Adriane Porto: Painel, Números da semana, Agenda, Eventos de RH, Funil,
+// Vagas (por colaborador), Ordens de implantação, Candidatos e Modelos de
+// e-mail. Só perfil RH e Administrador Master. As vagas vêm da Gestão de
+// vagas (aprovadas) e o RH também pode abrir vaga direto aqui.
 
-type Aba = "painel" | "funil" | "candidatos" | "vagas" | "semana" | "mensagens";
-
-const campo: CSSProperties = {
-  height: 40,
-  borderRadius: 8,
-  background: "rgba(255,255,255,0.04)",
-  border: `1px solid ${CORES.borda}`,
-  color: CORES.texto,
-  padding: "0 10px",
-  fontSize: 14,
-  fontFamily: FONTES.corpo,
-  colorScheme: "dark",
-  boxSizing: "border-box",
-  width: "100%",
+type Vista = "painel" | "numeros" | "agenda" | "rh" | "funil" | "vagas" | "vaga" | "ordens" | "cands" | "modelos";
+const VISTAS: Vista[] = ["painel", "numeros", "agenda", "rh", "funil", "vagas", "vaga", "ordens", "cands", "modelos"];
+const ETAPAS: Etapa[] = ["TRIAGEM", "ENTREVISTA_RH", "ENTREVISTA_GESTOR", "PROPOSTA", "ADMISSAO", "CONTRATADO"];
+const ATIVAS = ["ABERTA", "EM_TRIAGEM", "CONTRATADO", "AGUARDANDO_CONFIRMACAO"];
+const CARGOS = ["Auxiliar de limpeza", "Auxiliar de serviços gerais", "Controlador de acesso", "Zelador", "Líder de portaria", "Líder de limpeza", "Supervisor", "Jardineiro", "Folguista"];
+const AREAS = ["Limpeza", "Serviços gerais", "Portaria", "Zeladoria", "Supervisão"];
+const CORES_CONTATO: Record<StatusContato, string> = {
+  AGUARDANDO: "var(--mut)",
+  CONTATO_1: "var(--ac)",
+  CONTATO_2: "var(--ac)",
+  CONTATO_3: "var(--wn)",
+  NAO_ATENDEU: "var(--wn)",
+  TEM_INTERESSE: "var(--ok)",
+  SEM_INTERESSE: "var(--rd)",
+  CONTATO_INCORRETO: "var(--rd)",
 };
-const areaTexto: CSSProperties = { ...campo, height: 80, padding: "8px 10px", resize: "vertical" };
-const rotulo: CSSProperties = { fontSize: 12, color: CORES.textoSecundario, margin: "0 0 6px", display: "block", fontFamily: FONTES.corpo };
-const titulo2: CSSProperties = { fontSize: 13, fontWeight: 700, color: CORES.texto, margin: "0 0 10px", fontFamily: FONTES.corpo };
-const ESTILO_ERRO: CSSProperties = { fontSize: 13, color: CORES.vermelho, margin: "8px 0", fontFamily: FONTES.corpo };
 
-function saudacao() {
-  const h = Number(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hour12: false })) % 24;
+// ---------------------------------------------------------------- apoio
+const TemaCtx = createContext<"light" | "dark">("light");
+const temaUt = (): "light" | "dark" => (getTema() === "claro" ? "light" : "dark");
+const ago = (d: number) => (d <= 0 ? "hoje" : d === 1 ? "há 1 dia" : `há ${d} dias`);
+const estrelas = (n: number | null) => "★".repeat(n ?? 0) + "☆".repeat(5 - (n ?? 0));
+const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const dmy = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
+const kb = (n: number) => (!n ? "—" : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const somarDias = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const rotuloDia = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+const semAcento = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+function saud() {
+  const h = new Date().getHours();
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
-
-function Cartao({ children, estilo }: { children: ReactNode; estilo?: CSSProperties }) {
-  return <div style={{ ...estiloCartaoVidro, padding: "1rem 1.1rem", ...estilo }}>{children}</div>;
+function frase() {
+  const n = new Date();
+  const doy = Math.floor((n.getTime() - new Date(n.getFullYear(), 0, 0).getTime()) / 864e5);
+  const wd = n.getDay();
+  return FRASES_DIA_SEMANA[wd] ? FRASES_DIA_SEMANA[wd][Math.floor(doy / 7) % 2] : FRASES[doy % FRASES.length];
+}
+function linkWhats(digitos: string) {
+  const d = digitos.replace(/\D/g, "");
+  if (d.length < 10) return null;
+  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`;
+}
+function rotuloVaga(v: { numero: number; funcao: string; postoNome: string }) {
+  return `${v.funcao} · ${v.postoNome}`;
+}
+function iniciais(nome: string) {
+  const p = nome.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "U";
+}
+function tempoMedio(dias: number[]) {
+  return dias.length ? Math.round(dias.reduce((a, b) => a + b, 0) / dias.length) : null;
 }
 
-function Numero({ rotulo: r, valor, cor, nota }: { rotulo: string; valor: ReactNode; cor?: string; nota?: string }) {
-  return (
-    <Cartao estilo={{ flex: "1 1 150px", minWidth: 140 }}>
-      <p style={{ fontSize: 12, color: CORES.textoMuted, margin: "0 0 6px", fontFamily: FONTES.corpo }}>{r}</p>
-      <p style={{ fontSize: 26, fontWeight: 900, margin: 0, color: cor ?? CORES.texto, fontFamily: FONTES.titulo }}>{valor}</p>
-      {nota && <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "4px 0 0", fontFamily: FONTES.corpo }}>{nota}</p>}
-    </Cartao>
+// Janela lateral (ficha) ou central (formulários), por cima de tudo.
+function Camada({ children, aoFechar, tipo = "dr" }: { children: ReactNode; aoFechar: () => void; tipo?: "dr" | "md" | "mdw" }) {
+  const tema = useContext(TemaCtx);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, [aoFechar]);
+  return createPortal(
+    <div className="ut ov" data-theme={tema} onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
+      <div className={tipo === "dr" ? "dr" : tipo === "md" ? "dr md" : "dr md wide"} role="dialog" aria-modal="true">
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
-function Chip({ cor, children }: { cor: string; children: ReactNode }) {
+function Cabeca({ titulo, sub, aoFechar }: { titulo: string; sub?: ReactNode; aoFechar: () => void }) {
   return (
-    <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, whiteSpace: "nowrap", color: cor, background: `${cor}1f`, border: `1px solid ${cor}55` }}>
-      {children}
-    </span>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+      <div>
+        <h1 style={{ fontSize: 20 }}>{titulo}</h1>
+        {sub && <span className="mut">{sub}</span>}
+      </div>
+      <button className="btn" onClick={aoFechar} aria-label="Fechar" style={{ alignSelf: "flex-start" }}>
+        ✕
+      </button>
+    </div>
   );
 }
 
-function Estrelas({ valor, aoMudar }: { valor: number | null; aoMudar?: (v: number) => void }) {
+function Estrelas({ valor, aoMudar }: { valor: number | null; aoMudar: (v: number) => void }) {
   return (
-    <span style={{ whiteSpace: "nowrap" }}>
+    <span className="estrelas" aria-label={`Avaliação ${valor ?? 0} de 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <span
-          key={n}
-          onClick={aoMudar ? (e) => (e.stopPropagation(), aoMudar(valor === n ? 0 : n)) : undefined}
-          style={{ cursor: aoMudar ? "pointer" : "default", color: (valor ?? 0) >= n ? "#fbbf24" : "rgba(255,255,255,0.18)", fontSize: aoMudar ? 20 : 12 }}
-          title={aoMudar ? `${n} de 5` : undefined}
-        >
-          ★
-        </span>
+        <button key={n} type="button" onClick={() => aoMudar(n === valor ? 0 : n)} aria-label={`${n} estrela(s)`}>
+          {n <= (valor ?? 0) ? "★" : "☆"}
+        </button>
       ))}
     </span>
   );
 }
 
-function Janela({ titulo, aoFechar, children, largura = 620, lateral = false }: { titulo: string; aoFechar: () => void; children: ReactNode; largura?: number; lateral?: boolean }) {
-  return (
-    <div
-      onClick={aoFechar}
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.65)",
-        zIndex: 1000,
-        display: "flex",
-        alignItems: lateral ? "stretch" : "flex-start",
-        justifyContent: lateral ? "flex-end" : "center",
-        padding: lateral ? 0 : "4vh 12px",
-        overflowY: "auto",
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          ...estiloCartaoVidro,
-          background: CORES.superficie,
-          width: "100%",
-          maxWidth: largura,
-          padding: "1.3rem",
-          boxSizing: "border-box",
-          ...(lateral ? { borderRadius: 0, minHeight: "100vh", overflowY: "auto", maxHeight: "100vh" } : {}),
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 12 }}>
-          <p style={{ fontSize: 18, fontWeight: 800, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo }}>{titulo}</p>
-          <button type="button" onClick={aoFechar} style={{ background: "none", border: "none", color: CORES.textoSecundario, fontSize: 24, cursor: "pointer" }} aria-label="Fechar">
-            ×
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function rotuloVaga(v: { numero: number; funcao: string; postoNome: string }) {
-  return `#${v.numero} · ${v.funcao} — ${v.postoNome}`;
-}
-
-function linkWhats(telefone: string) {
-  const d = telefone.replace(/\D/g, "");
-  if (d.length < 10) return null;
-  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`;
-}
-
-// ============================================================ Novo candidato
-function NovoCandidato({
+// ---------------------------------------------------------------- Ficha do candidato
+function Ficha({
+  id,
   opcoes,
-  vagas,
-  vagaInicial,
+  equipe,
   aoFechar,
-  aoCriar,
+  aoMudar,
 }: {
+  id: string;
   opcoes: OpcoesRecrutamento;
-  vagas: VagaRecrutamento[];
-  vagaInicial: string;
+  equipe: Equipe | null;
   aoFechar: () => void;
-  aoCriar: (c: CandidatoDetalhe) => void;
+  aoMudar: () => void;
 }) {
-  const [vagaId, setVagaId] = useState(vagaInicial);
-  const [nome, setNome] = useState("");
-  const [telefone, setTelefone] = useState("");
-  const [email, setEmail] = useState("");
-  const [origem, setOrigem] = useState("");
-  const [avaliacao, setAvaliacao] = useState(0);
-  const [observacao, setObservacao] = useState("");
-  const [pessoa, setPessoa] = useState<PessoaBusca | null>(null);
-  const [sugestoes, setSugestoes] = useState<PessoaBusca[]>([]);
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-
-  // Banco de talentos: procura quem já foi cadastrado pelo nome/telefone.
-  useEffect(() => {
-    if (pessoa) return;
-    const termo = nome.trim().length >= 3 ? nome : telefone.replace(/\D/g, "").length >= 6 ? telefone : "";
-    if (!termo) {
-      setSugestoes([]);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      apiRecrutamento<PessoaBusca[]>(`/pessoas?busca=${encodeURIComponent(termo)}`)
-        .then(setSugestoes)
-        .catch(() => setSugestoes([]));
-    }, 350);
-    return () => window.clearTimeout(t);
-  }, [nome, telefone, pessoa]);
-
-  const salvar = async () => {
-    setErro(null);
-    if (!vagaId) return setErro("Escolha a vaga.");
-    if (!pessoa && !nome.trim()) return setErro("Informe o nome.");
-    if (!pessoa && !telefone.trim() && !email.trim()) return setErro("Informe o telefone ou o e-mail.");
-    setSalvando(true);
-    try {
-      const corpo: Record<string, unknown> = { vagaId };
-      if (pessoa) corpo.pessoaId = pessoa.id;
-      else Object.assign(corpo, { nome, telefone: telefone || undefined, email: email || undefined, origem: origem || undefined });
-      if (avaliacao) corpo.avaliacao = avaliacao;
-      if (observacao.trim()) corpo.observacao = observacao.trim();
-      const c = await apiRecrutamento<CandidatoDetalhe>("/candidaturas", json("POST", corpo));
-      aoCriar(c);
-    } catch (e: any) {
-      setErro(e.message);
-    } finally {
-      setSalvando(false);
-    }
-  };
-
-  return (
-    <Janela titulo="Novo candidato" aoFechar={aoFechar} largura={600}>
-      <div style={{ marginBottom: 12 }}>
-        <label style={rotulo}>Vaga *</label>
-        <select style={campo} value={vagaId} onChange={(e) => setVagaId(e.target.value)}>
-          <option value="">Escolha a vaga...</option>
-          {vagas.map((v) => (
-            <option key={v.id} value={v.id}>
-              {rotuloVaga(v)}
-            </option>
-          ))}
-        </select>
-        {vagas.length === 0 && <p style={{ fontSize: 12, color: CORES.textoMuted, margin: "6px 0 0" }}>Nenhuma vaga em andamento. As vagas vêm da Gestão de vagas, depois da aprovação.</p>}
-      </div>
-
-      {pessoa ? (
-        <div style={{ border: "1px solid rgba(96,165,250,0.4)", background: "rgba(96,165,250,0.08)", borderRadius: 12, padding: "10px 12px", marginBottom: 12, fontSize: 13, color: CORES.texto }}>
-          <strong>{pessoa.nome}</strong> · {pessoa.telefone || pessoa.email} · do banco de talentos ({pessoa.candidaturas} candidatura{pessoa.candidaturas === 1 ? "" : "s"})
-          <button type="button" onClick={() => setPessoa(null)} style={{ marginLeft: 10, background: "none", border: "none", color: "#60a5fa", cursor: "pointer", fontWeight: 700 }}>
-            trocar
-          </button>
-        </div>
-      ) : (
-        <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 12 }}>
-            <div>
-              <label style={rotulo}>Nome *</label>
-              <input style={campo} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} autoFocus />
-            </div>
-            <div>
-              <label style={rotulo}>Telefone (com DDD)</label>
-              <input style={campo} value={telefone} onChange={(e) => setTelefone(e.target.value)} maxLength={30} inputMode="tel" placeholder="(11) 99999-9999" />
-            </div>
-            <div>
-              <label style={rotulo}>E-mail</label>
-              <input style={campo} value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} inputMode="email" />
-            </div>
-            <div>
-              <label style={rotulo}>Origem</label>
-              <select style={campo} value={origem} onChange={(e) => setOrigem(e.target.value)}>
-                <option value="">Escolha...</option>
-                {opcoes.origens.map((o) => (
-                  <option key={o}>{o}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          {sugestoes.length > 0 && (
-            <div style={{ marginBottom: 12 }}>
-              <p style={{ fontSize: 12, color: CORES.textoSecundario, margin: "0 0 6px" }}>Já cadastrado no banco de talentos? Toque para usar o cadastro:</p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                {sugestoes.slice(0, 5).map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPessoa(p)}
-                    style={{ textAlign: "left", background: "rgba(255,255,255,0.03)", border: `1px solid ${CORES.borda}`, borderRadius: 8, padding: "6px 10px", color: CORES.texto, cursor: "pointer", fontSize: 13 }}
-                  >
-                    {p.nome} · {p.telefone || p.email || "sem contato"} <span style={{ color: CORES.textoMuted }}>({p.candidaturas} candidatura{p.candidaturas === 1 ? "" : "s"})</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      <div style={{ marginBottom: 12 }}>
-        <label style={rotulo}>Avaliação</label>
-        <Estrelas valor={avaliacao} aoMudar={setAvaliacao} />
-      </div>
-      <div style={{ marginBottom: 12 }}>
-        <label style={rotulo}>Observação</label>
-        <textarea style={areaTexto} value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={2000} />
-      </div>
-      {erro && <p style={ESTILO_ERRO}>{erro}</p>}
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-        <button type="button" onClick={aoFechar} style={{ ...estiloBotaoSecundario, height: 40, padding: "0 18px" }}>
-          Cancelar
-        </button>
-        <button type="button" onClick={salvar} disabled={salvando} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 20px", opacity: salvando ? 0.6 : 1 }}>
-          {salvando ? "Salvando..." : "Incluir no funil"}
-        </button>
-      </div>
-    </Janela>
-  );
-}
-
-// ============================================================ Ficha do candidato
-function Ficha({ id, opcoes, aoFechar, aoMudar }: { id: string; opcoes: OpcoesRecrutamento; aoFechar: () => void; aoMudar: () => void }) {
   const navigate = useNavigate();
   const [c, setC] = useState<CandidatoDetalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [obs, setObs] = useState("");
-  const [adm, setAdm] = useState({ inicio: "", salario: "", escala: "" });
   const [editando, setEditando] = useState(false);
   const [dados, setDados] = useState({ nome: "", telefone: "", email: "", origem: "" });
-  const [mensagem, setMensagem] = useState<MensagemPronta | null>(null);
-  const [copiado, setCopiado] = useState(false);
+  const [msg, setMsg] = useState(false);
+  const [agendar, setAgendar] = useState(false);
   const [confirmarExcluir, setConfirmarExcluir] = useState(false);
   const [contratado, setContratado] = useState<{ previsao: string; enviado: boolean } | null>(null);
 
+  const aplicar = (d: CandidatoDetalhe) => {
+    setC(d);
+    setDados({ nome: d.nome, telefone: d.telefoneDigitos, email: d.email ?? "", origem: d.origem ?? "" });
+  };
   const carregar = useCallback(() => {
     apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${id}`)
-      .then((d) => {
-        setC(d);
-        setAdm(d.admissao);
-        setDados({ nome: d.nome, telefone: d.telefoneDigitos, email: d.email ?? "", origem: d.origem ?? "" });
-      })
+      .then(aplicar)
       .catch((e) => setErro(e.message));
   }, [id]);
   useEffect(carregar, [carregar]);
@@ -325,10 +180,7 @@ function Ficha({ id, opcoes, aoFechar, aoMudar }: { id: string; opcoes: OpcoesRe
     setErro(null);
     setOcupado(true);
     try {
-      const d = await apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${id}`, json("PATCH", corpo));
-      setC(d);
-      setAdm(d.admissao);
-      setDados({ nome: d.nome, telefone: d.telefoneDigitos, email: d.email ?? "", origem: d.origem ?? "" });
+      aplicar(await apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${id}`, json("PATCH", corpo)));
       aoMudar();
       return true;
     } catch (e: any) {
@@ -339,28 +191,12 @@ function Ficha({ id, opcoes, aoFechar, aoMudar }: { id: string; opcoes: OpcoesRe
     }
   };
 
-  const abrirMensagem = async (chave: string) => {
-    setErro(null);
-    try {
-      const m = await apiRecrutamento<MensagemPronta>(`/candidaturas/${id}/mensagem`, json("POST", { chave }));
-      setMensagem(m);
-      setCopiado(false);
-      carregar();
-      aoMudar();
-    } catch (e: any) {
-      setErro(e.message);
-    }
-  };
-
   const informarContratado = async () => {
     if (!c?.vagaDetalhe || !contratado) return;
-    setErro(null);
     setOcupado(true);
+    setErro(null);
     try {
-      await apiRh(
-        `/vagas/${c.vagaDetalhe.id}/contratado`,
-        json("POST", { contratadoNome: c.nome, contratadoTelefone: c.telefone || undefined, previsaoInicio: contratado.previsao }),
-      );
+      await apiRh(`/vagas/${c.vagaDetalhe.id}/contratado`, json("POST", { contratadoNome: c.nome, contratadoTelefone: c.telefone || undefined, previsaoInicio: contratado.previsao }));
       setContratado({ ...contratado, enviado: true });
       carregar();
       aoMudar();
@@ -385,434 +221,1188 @@ function Ficha({ id, opcoes, aoFechar, aoMudar }: { id: string; opcoes: OpcoesRe
 
   if (!c)
     return (
-      <Janela titulo="Candidato" aoFechar={aoFechar} largura={560} lateral>
-        <p style={{ fontSize: 13, color: erro ? CORES.vermelho : CORES.textoMuted }}>{erro ?? "Carregando..."}</p>
-      </Janela>
+      <Camada aoFechar={aoFechar}>
+        <Cabeca titulo="Candidato" aoFechar={aoFechar} />
+        <p className={erro ? "erro" : "mut"}>{erro ?? "Carregando..."}</p>
+      </Camada>
     );
 
   const whats = linkWhats(c.telefoneDigitos);
-  const mostrarAdmissao = c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO";
-  const vagaEmTriagem = c.vagaDetalhe?.status === "EM_TRIAGEM";
+  const idx = ETAPAS.indexOf(c.etapa);
+  const feitos = c.checklist.filter((i) => i.feito).length;
 
   return (
-    <Janela titulo={c.nome} aoFechar={aoFechar} largura={560} lateral>
-      <div style={{ opacity: ocupado ? 0.6 : 1, transition: "opacity 0.15s" }}>
-        {/* Vaga */}
-        {c.vagaDetalhe && (
-          <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "-6px 0 12px", fontFamily: FONTES.corpo }}>
-            Vaga {rotuloVaga(c.vagaDetalhe)} · {c.vagaDetalhe.escala} · {c.vagaDetalhe.horario}
-            <br />
-            Pedida por {c.vagaDetalhe.solicitanteNome} ·{" "}
-            <button type="button" onClick={() => navigate(`/rh/vagas?id=${c.vagaDetalhe!.id}`)} style={{ background: "none", border: "none", color: "#60a5fa", cursor: "pointer", padding: 0, fontSize: 13 }}>
-              abrir na Gestão de vagas
-            </button>
-          </p>
-        )}
+    <Camada aoFechar={aoFechar}>
+      <div style={{ opacity: ocupado ? 0.6 : 1 }}>
+        <Cabeca titulo={c.nome} aoFechar={aoFechar} />
+        <p className="mut" style={{ margin: "4px 0 14px" }}>
+          {c.vaga ? rotuloVaga(c.vaga) : "—"} · via {c.origem || "origem não informada"}
+        </p>
+        <span className="pill">{opcoes.etapas[idx]?.rotulo}</span> <Estrelas valor={c.avaliacao} aoMudar={(v) => alterar({ avaliacao: v })} />
         {c.parado && (
-          <div style={{ border: `1px solid ${CORES.vermelhoBorda}`, background: CORES.vermelhoSuave, borderRadius: 10, padding: "8px 12px", marginBottom: 12, fontSize: 13, color: CORES.texto }}>
-            ⏰ Parado há {c.diasSemAtualizar} dias sem movimentação.
+          <div className="note w" style={{ margin: "12px 0 0" }}>
+            Parado {ago(c.diasSemAtualizar)} sem movimentação.
           </div>
         )}
 
-        {/* Contato */}
-        <Cartao estilo={{ marginBottom: 12 }}>
-          {editando ? (
-            <div style={{ display: "grid", gap: 10 }}>
-              <input style={campo} value={dados.nome} onChange={(e) => setDados({ ...dados, nome: e.target.value })} maxLength={120} placeholder="Nome" />
-              <input style={campo} value={dados.telefone} onChange={(e) => setDados({ ...dados, telefone: e.target.value })} maxLength={30} placeholder="Telefone com DDD" />
-              <input style={campo} value={dados.email} onChange={(e) => setDados({ ...dados, email: e.target.value })} maxLength={120} placeholder="E-mail" />
-              <select style={campo} value={dados.origem} onChange={(e) => setDados({ ...dados, origem: e.target.value })}>
-                <option value="">Origem...</option>
+        {editando ? (
+          <div className="fl" style={{ margin: "14px 0" }}>
+            <label>
+              Nome
+              <input value={dados.nome} maxLength={120} onChange={(e) => setDados({ ...dados, nome: e.target.value })} />
+            </label>
+            <label>
+              Telefone
+              <input value={dados.telefone} maxLength={30} onChange={(e) => setDados({ ...dados, telefone: e.target.value })} />
+            </label>
+            <label>
+              E-mail
+              <input value={dados.email} maxLength={120} onChange={(e) => setDados({ ...dados, email: e.target.value })} />
+            </label>
+            <label>
+              Origem
+              <select value={dados.origem} onChange={(e) => setDados({ ...dados, origem: e.target.value })}>
+                <option value="">—</option>
                 {opcoes.origens.map((o) => (
                   <option key={o}>{o}</option>
                 ))}
               </select>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                <button type="button" onClick={() => setEditando(false)} style={{ ...estiloBotaoSecundario, height: 36, padding: "0 14px" }}>
-                  Cancelar
-                </button>
-                <button type="button" onClick={async () => (await alterar(dados)) && setEditando(false)} style={{ ...estiloBotaoPrimario, height: 36, padding: "0 16px" }}>
-                  Salvar dados
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 13, color: CORES.texto }}>
-              <div style={{ display: "grid", gap: 4 }}>
-                <span>📞 {c.telefone || "—"}</span>
-                <span>✉️ {c.email || "—"}</span>
-                <span style={{ color: CORES.textoSecundario }}>Origem: {c.origem || "não informada"}</span>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
-                {whats && (
-                  <a href={whats} target="_blank" rel="noreferrer" style={{ color: "#22c55e", fontSize: 13, fontWeight: 700 }}>
-                    Abrir WhatsApp
-                  </a>
-                )}
-                <button type="button" onClick={() => setEditando(true)} style={{ background: "none", border: "none", color: "#60a5fa", cursor: "pointer", padding: 0, fontSize: 13 }}>
-                  Editar dados
-                </button>
-              </div>
-            </div>
-          )}
-        </Cartao>
-
-        {/* Avaliação, etapa e contato */}
-        <div style={{ marginBottom: 12 }}>
-          <label style={rotulo}>Avaliação</label>
-          <Estrelas valor={c.avaliacao} aoMudar={(v) => alterar({ avaliacao: v })} />
-        </div>
-        <div style={{ marginBottom: 12 }}>
-          <label style={rotulo}>Etapa do funil</label>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {opcoes.etapas.map((e) => (
-              <button
-                key={e.valor}
-                type="button"
-                onClick={() => e.valor !== c.etapa && alterar({ etapa: e.valor })}
-                style={{
-                  fontSize: 12,
-                  padding: "6px 10px",
-                  borderRadius: 999,
-                  cursor: "pointer",
-                  border: `1px solid ${c.etapa === e.valor ? COR_ETAPA[e.valor] : CORES.borda}`,
-                  background: c.etapa === e.valor ? `${COR_ETAPA[e.valor]}26` : "transparent",
-                  color: c.etapa === e.valor ? COR_ETAPA[e.valor] : CORES.textoSecundario,
-                  fontWeight: c.etapa === e.valor ? 700 : 500,
-                }}
-              >
-                {e.rotulo}
+            </label>
+            <div className="bar">
+              <button className="btn p" onClick={async () => (await alterar(dados)) && setEditando(false)}>
+                Salvar dados
               </button>
-            ))}
-          </div>
-        </div>
-        <div style={{ marginBottom: 12 }}>
-          <label style={rotulo}>Status de contato</label>
-          <select style={campo} value={c.statusContato} onChange={(e) => alterar({ statusContato: e.target.value })}>
-            {opcoes.statusContato.map((s) => (
-              <option key={s.valor} value={s.valor}>
-                {s.rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Observação */}
-        <div style={{ marginBottom: 14 }}>
-          <label style={rotulo}>Nova observação</label>
-          <textarea style={areaTexto} value={obs} onChange={(e) => setObs(e.target.value)} maxLength={2000} />
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
-            <button type="button" disabled={!obs.trim()} onClick={async () => (await alterar({ observacao: obs })) && setObs("")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 14px", opacity: obs.trim() ? 1 : 0.5 }}>
-              Registrar observação
-            </button>
-          </div>
-        </div>
-
-        {/* Admissão */}
-        {mostrarAdmissao && (
-          <Cartao estilo={{ marginBottom: 14 }}>
-            <p style={titulo2}>📋 Admissão</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 10 }}>
-              <div>
-                <label style={rotulo}>Data de início</label>
-                <input type="date" style={campo} value={adm.inicio} onChange={(e) => setAdm({ ...adm, inicio: e.target.value })} />
-              </div>
-              <div>
-                <label style={rotulo}>Salário</label>
-                <input style={campo} value={adm.salario} onChange={(e) => setAdm({ ...adm, salario: e.target.value })} maxLength={40} placeholder="R$ 0,00" />
-              </div>
-              <div>
-                <label style={rotulo}>Escala</label>
-                <input style={campo} value={adm.escala} onChange={(e) => setAdm({ ...adm, escala: e.target.value })} maxLength={80} placeholder={c.vagaDetalhe?.escala ?? ""} />
-              </div>
+              <button className="btn" onClick={() => setEditando(false)}>
+                Cancelar
+              </button>
             </div>
-            {(adm.inicio !== c.admissao.inicio || adm.salario !== c.admissao.salario || adm.escala !== c.admissao.escala) && (
-              <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => alterar({ admissaoInicio: adm.inicio, admissaoSalario: adm.salario, admissaoEscala: adm.escala })}
-                  style={{ ...estiloBotaoPrimario, height: 34, padding: "0 16px" }}
-                >
-                  Salvar admissão
-                </button>
-              </div>
+          </div>
+        ) : (
+          <p>
+            {c.email || "—"}
+            <br />
+            {c.telefone || "—"}
+            <br />
+            {whats && (
+              <a href={whats} target="_blank" rel="noreferrer" style={{ color: "var(--ok)", fontWeight: 700, marginRight: 12 }}>
+                Abrir WhatsApp
+              </a>
             )}
-            <p style={{ ...rotulo, marginTop: 4 }}>Checklist de admissão</p>
-            <div style={{ display: "grid", gap: 6 }}>
-              {c.checklist.map((i) => (
-                <label key={i.chave} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: i.feito ? "#22c55e" : CORES.texto, cursor: "pointer" }}>
-                  <input type="checkbox" checked={i.feito} onChange={(e) => alterar({ checklist: { item: i.chave, feito: e.target.checked } })} />
-                  {i.nome}
-                </label>
-              ))}
-            </div>
-          </Cartao>
+            <button className="lnk" style={{ display: "inline", color: "var(--ac)", fontSize: 13 }} onClick={() => setEditando(true)}>
+              Editar dados
+            </button>
+          </p>
         )}
 
-        {/* Mensagens */}
-        <Cartao estilo={{ marginBottom: 14 }}>
-          <p style={titulo2}>✉️ Mensagens</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button type="button" onClick={() => abrirMensagem("NOVA_ADMISSAO")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
-              Nova admissão (DP)
-            </button>
-            <button type="button" onClick={() => abrirMensagem("DOCUMENTOS_PENDENTES")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
-              Documentos pendentes (candidato)
-            </button>
-            <button type="button" onClick={() => abrirMensagem("CANCELAMENTO_ADMISSAO")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
-              Cancelamento de admissão (DP)
-            </button>
+        {(c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO") && (
+          <div className="panel" style={{ margin: "14px 0" }}>
+            <h2>Processo de admissão · {feitos}/{c.checklist.length}</h2>
+            {c.checklist.map((i) => (
+              <label key={i.chave} style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0", fontSize: 14, cursor: "pointer" }}>
+                <input type="checkbox" style={{ width: "auto" }} checked={i.feito} onChange={(e) => alterar({ checklist: { item: i.chave, feito: e.target.checked } })} />
+                {i.nome}
+              </label>
+            ))}
           </div>
-          {c.etapa !== "ADMISSAO" && c.etapa !== "CONTRATADO" && (
-            <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "8px 0 0" }}>A mensagem ao DP pede data de início, salário e escala (aparecem na etapa Admissão).</p>
-          )}
-        </Cartao>
+        )}
 
-        {/* Contratado → avisa o supervisor pela Gestão de vagas */}
+        <button className="btn p" style={{ width: "100%", margin: "6px 0 8px" }} onClick={() => setMsg(true)}>
+          {idx >= 3 ? "Enviar admissão ao DP" : "Mensagem padrão por e-mail"}
+        </button>
+        <button className="btn" style={{ width: "100%", margin: "0 0 14px" }} onClick={() => setAgendar(true)}>
+          Agendar compromisso
+        </button>
+
+        <div className="fl">
+          <label>
+            Mover para etapa
+            <select value={c.etapa} onChange={(e) => alterar({ etapa: e.target.value })}>
+              {opcoes.etapas.map((e) => (
+                <option key={e.valor} value={e.valor}>
+                  {e.rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Status de contato
+            <select value={c.statusContato} onChange={(e) => alterar({ statusContato: e.target.value })} style={{ fontWeight: 700, color: CORES_CONTATO[c.statusContato] }}>
+              {opcoes.statusContato.map((s) => (
+                <option key={s.valor} value={s.valor}>
+                  {s.rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Registrar observação
+            <textarea rows={3} value={obs} maxLength={2000} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: conversa com o candidato, pretensão salarial, feedback do gestor" />
+          </label>
+          <button className="btn p" disabled={!obs.trim()} onClick={async () => (await alterar({ observacao: obs })) && setObs("")}>
+            Salvar observação
+          </button>
+        </div>
+
         {c.etapa === "CONTRATADO" && c.vagaDetalhe && (
-          <Cartao estilo={{ marginBottom: 14, border: "1px solid rgba(34,197,94,0.35)" }}>
-            <p style={titulo2}>✅ Vaga #{c.vagaDetalhe.numero}</p>
-            {vagaEmTriagem ? (
+          <div className="panel" style={{ margin: "16px 0 0" }}>
+            <h2>Vaga #{c.vagaDetalhe.numero} na Gestão de vagas</h2>
+            {c.vagaDetalhe.status === "EM_TRIAGEM" || c.vagaDetalhe.status === "ABERTA" ? (
               contratado?.enviado ? (
-                <p style={{ fontSize: 13, color: "#22c55e", margin: 0 }}>Contratado informado na vaga. O supervisor foi avisado.</p>
+                <p style={{ color: "var(--ok)", margin: 0 }}>Contratado informado na vaga. O supervisor foi avisado.</p>
               ) : contratado ? (
-                <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-                  <div style={{ flex: "1 1 160px" }}>
-                    <label style={rotulo}>Previsão de início</label>
-                    <input type="date" style={campo} value={contratado.previsao} min={hojeBrasilia()} onChange={(e) => setContratado({ ...contratado, previsao: e.target.value })} />
-                  </div>
-                  <button type="button" disabled={!contratado.previsao} onClick={informarContratado} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 16px" }}>
+                <div className="fl">
+                  <label>
+                    Previsão de início
+                    <input type="date" value={contratado.previsao} min={hojeBrasilia()} onChange={(e) => setContratado({ ...contratado, previsao: e.target.value })} />
+                  </label>
+                  <button className="btn p" disabled={!contratado.previsao} onClick={informarContratado}>
                     Informar e avisar o supervisor
                   </button>
                 </div>
               ) : (
                 <>
-                  <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 8px" }}>Informe na Gestão de vagas que {c.nome} foi contratado(a). O supervisor recebe o aviso, como hoje.</p>
-                  <button type="button" onClick={() => setContratado({ previsao: c.admissao.inicio || "", enviado: false })} style={{ ...estiloBotaoPrimario, height: 36, padding: "0 16px" }}>
+                  <p className="mut" style={{ margin: "0 0 8px" }}>
+                    Informe na vaga que {c.nome} foi contratado(a). O supervisor recebe o aviso.
+                  </p>
+                  <button className="btn p" onClick={() => setContratado({ previsao: c.admissao.inicio || "", enviado: false })}>
                     Informar contratado na vaga
                   </button>
                 </>
               )
             ) : (
-              <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: 0 }}>
+              <p className="mut" style={{ margin: 0 }}>
                 {c.vagaDetalhe.contratadoNome
-                  ? `Na Gestão de vagas, o contratado informado é ${c.vagaDetalhe.contratadoNome}${c.vagaDetalhe.previsaoInicio ? ` (início ${dataBr(c.vagaDetalhe.previsaoInicio)})` : ""}.`
-                  : "Para informar o contratado, a vaga precisa estar em triagem na Gestão de vagas."}
+                  ? `Contratado informado: ${c.vagaDetalhe.contratadoNome}${c.vagaDetalhe.previsaoInicio ? ` (início ${dmy(c.vagaDetalhe.previsaoInicio)})` : ""}.`
+                  : "A vaga não está em triagem."}
               </p>
             )}
-          </Cartao>
+            <button className="lnk" style={{ color: "var(--ac)", marginTop: 8 }} onClick={() => navigate(`/rh/vagas?id=${c.vagaDetalhe!.id}`)}>
+              Abrir na Gestão de vagas
+            </button>
+          </div>
         )}
 
-        {erro && <p style={ESTILO_ERRO}>{erro}</p>}
-
+        {erro && <p className="erro">{erro}</p>}
         {c.outrasCandidaturas.length > 0 && (
-          <p style={{ fontSize: 12, color: CORES.textoSecundario, margin: "0 0 12px" }}>
+          <p className="mut" style={{ fontSize: 12, margin: "14px 0 0" }}>
             Também está em: {c.outrasCandidaturas.map((o) => o.vaga).join(" · ")}
           </p>
         )}
 
-        {/* Histórico */}
-        <p style={titulo2}>🕘 Histórico</p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
+        <h2 style={{ fontSize: 15, margin: "20px 0 4px" }}>Histórico</h2>
+        <div className="tl">
           {c.eventos.map((e) => (
-            <div key={e.id} style={{ fontSize: 12, color: CORES.texto, borderLeft: `2px solid ${CORES.borda}`, paddingLeft: 10 }}>
-              <div style={{ whiteSpace: "pre-wrap" }}>{e.texto}</div>
-              <div style={{ color: CORES.textoMuted, fontSize: 11 }}>
+            <div key={e.id}>
+              <span style={{ whiteSpace: "pre-wrap" }}>{e.texto}</span>
+              <small>
                 {dataHoraBr(e.criadoEm)}
                 {e.usuarioNome ? ` · ${e.usuarioNome}` : ""}
-              </div>
+              </small>
             </div>
           ))}
         </div>
 
         {ehAdminMaster() &&
           (confirmarExcluir ? (
-            <div style={{ border: `1px solid ${CORES.vermelhoBorda}`, background: CORES.vermelhoSuave, borderRadius: 10, padding: "10px 12px", fontSize: 13, color: CORES.texto }}>
-              Excluir {c.nome} desta vaga? O histórico desta candidatura será apagado e não dá para desfazer. O cadastro da pessoa continua no banco de talentos.
-              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <button type="button" onClick={() => setConfirmarExcluir(false)} style={{ ...estiloBotaoSecundario, height: 32, padding: "0 12px" }}>
+            <div className="note w" style={{ marginTop: 14 }}>
+              Excluir {c.nome} desta vaga? O histórico desta candidatura é apagado e não dá para desfazer. A pessoa continua no banco de talentos.
+              <div className="bar" style={{ marginTop: 8 }}>
+                <button className="btn" onClick={() => setConfirmarExcluir(false)}>
                   Não
                 </button>
-                <button type="button" onClick={excluir} style={{ ...estiloBotaoPrimario, height: 32, padding: "0 14px" }}>
+                <button className="btn p" onClick={excluir}>
                   Sim, excluir
                 </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmarExcluir(true)} style={{ background: "none", border: "none", color: CORES.vermelho, cursor: "pointer", padding: 0, fontSize: 12 }}>
+            <button className="lnk" style={{ color: "var(--rd)", marginTop: 14 }} onClick={() => setConfirmarExcluir(true)}>
               Excluir candidato desta vaga
             </button>
           ))}
       </div>
 
-      {mensagem && (
-        <Janela titulo="Mensagem pronta" aoFechar={() => setMensagem(null)} largura={620}>
-          {mensagem.avisos.map((a) => (
-            <p key={a} style={{ fontSize: 13, color: "#f59e0b", margin: "0 0 8px" }}>
-              ⚠️ {a}
-            </p>
-          ))}
-          <p style={rotulo}>Para</p>
-          <p style={{ fontSize: 14, color: CORES.texto, margin: "0 0 10px" }}>{mensagem.para || "—"}</p>
-          <p style={rotulo}>Assunto</p>
-          <p style={{ fontSize: 14, color: CORES.texto, margin: "0 0 10px" }}>{mensagem.assunto}</p>
-          <p style={rotulo}>Texto</p>
-          <pre style={{ whiteSpace: "pre-wrap", fontFamily: FONTES.corpo, fontSize: 13, color: CORES.texto, background: "rgba(255,255,255,0.03)", border: `1px solid ${CORES.borda}`, borderRadius: 10, padding: 12, margin: "0 0 12px" }}>
-            {mensagem.corpo}
-          </pre>
-          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(`${mensagem.assunto}\n\n${mensagem.corpo}`).then(() => setCopiado(true), () => setCopiado(false));
-              }}
-              style={{ ...estiloBotaoSecundario, height: 40, padding: "0 16px" }}
-            >
-              {copiado ? "Copiado ✓" : "Copiar texto"}
-            </button>
-            <a
-              href={`mailto:${encodeURIComponent(mensagem.para)}?subject=${encodeURIComponent(mensagem.assunto)}&body=${encodeURIComponent(mensagem.corpo)}`}
-              style={{ ...estiloBotaoPrimario, height: 40, padding: "0 18px", display: "inline-flex", alignItems: "center", textDecoration: "none" }}
-            >
-              Abrir no e-mail
-            </a>
-          </div>
-          <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "10px 0 0" }}>O histórico registra que o e-mail foi aberto; o envio é feito no seu programa de e-mail.</p>
-        </Janela>
+      {msg && (
+        <MensagemJanela
+          c={c}
+          inicial={idx >= 3 ? "NOVA_ADMISSAO" : "DOCUMENTOS_PENDENTES"}
+          aoFechar={() => setMsg(false)}
+          aoMudar={() => {
+            carregar();
+            aoMudar();
+          }}
+        />
       )}
-    </Janela>
+      {agendar && (
+        <AgendaForm
+          tipo="COMPROMISSO"
+          equipe={equipe}
+          inicial={{ titulo: `Entrevista · ${c.nome}`, candidaturaId: c.id }}
+          aoFechar={() => setAgendar(false)}
+          aoSalvar={() => {
+            setAgendar(false);
+            carregar();
+            aoMudar();
+          }}
+        />
+      )}
+    </Camada>
   );
 }
 
-// ============================================================ Cartão do funil
-function CartaoCandidato({ c, aoAbrir, arrastavel }: { c: CandidatoLista; aoAbrir: () => void; arrastavel?: boolean }) {
-  return (
-    <div
-      draggable={arrastavel}
-      onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", c.id);
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      onClick={aoAbrir}
-      style={{
-        background: c.parado ? CORES.vermelhoSuave : "rgba(255,255,255,0.04)",
-        border: `1px solid ${c.parado ? CORES.vermelhoBorda : CORES.borda}`,
-        borderRadius: 10,
-        padding: "8px 10px",
-        cursor: "pointer",
-        fontFamily: FONTES.corpo,
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: CORES.texto }}>{c.nome}</span>
-        <Estrelas valor={c.avaliacao} />
-      </div>
-      {c.vaga && <div style={{ fontSize: 11, color: CORES.textoSecundario, marginTop: 2 }}>{rotuloVaga(c.vaga)}</div>}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6, alignItems: "center" }}>
-        <Chip cor={COR_CONTATO[c.statusContato]}>{NOME_CONTATO_CURTO[c.statusContato]}</Chip>
-        {c.parado && <span style={{ fontSize: 11, color: CORES.vermelho, fontWeight: 700 }}>⏰ {c.diasSemAtualizar} dias parado</span>}
-      </div>
-    </div>
-  );
-}
-
-const NOME_CONTATO_CURTO: Record<StatusContato, string> = {
-  AGUARDANDO: "Aguardando contato",
-  CONTATO_1: "1º contato",
-  CONTATO_2: "2º contato",
-  CONTATO_3: "3º contato",
-  NAO_ATENDEU: "Não atendeu",
-  TEM_INTERESSE: "Tem interesse",
-  SEM_INTERESSE: "Sem interesse",
-  CONTATO_INCORRETO: "Contato incorreto",
+// ---------------------------------------------------------------- Mensagem padrão
+const MODELOS_ORDEM = ["NOVA_ADMISSAO", "DOCUMENTOS_PENDENTES", "CANCELAMENTO_ADMISSAO"];
+const NOME_MODELO: Record<string, string> = {
+  NOVA_ADMISSAO: "Nova admissão (para o DP)",
+  DOCUMENTOS_PENDENTES: "Documentos pendentes (para o candidato)",
+  CANCELAMENTO_ADMISSAO: "Cancelamento de admissão (para o DP)",
 };
 
-// ============================================================ Página
+function MensagemJanela({ c, inicial, aoFechar, aoMudar }: { c: CandidatoDetalhe; inicial: string; aoFechar: () => void; aoMudar: () => void }) {
+  const [chave, setChave] = useState(inicial);
+  const [m, setM] = useState<MensagemPronta | null>(null);
+  const [ad, setAd] = useState(c.admissao);
+  const [para, setPara] = useState("");
+  const [assunto, setAssunto] = useState("");
+  const [corpo, setCorpo] = useState("");
+  const [copiado, setCopiado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const montar = useCallback(async () => {
+    try {
+      const r = await apiRecrutamento<MensagemPronta>(`/candidaturas/${c.id}/mensagem`, json("POST", { chave, previa: true }));
+      setM(r);
+      setAd(r.admissao);
+      setPara(r.para);
+      setAssunto(r.assunto);
+      setCorpo(r.corpo);
+      setErro(null);
+    } catch (e: any) {
+      setErro(e.message);
+    }
+  }, [c.id, chave]);
+  useEffect(() => {
+    montar();
+  }, [montar]);
+
+  const salvarAd = async (campo: "admissaoInicio" | "admissaoSalario" | "admissaoEscala", valor: string) => {
+    try {
+      await apiRecrutamento(`/candidaturas/${c.id}`, json("PATCH", { [campo]: valor }));
+      aoMudar();
+      montar();
+    } catch (e: any) {
+      setErro(e.message);
+    }
+  };
+
+  const registrar = async () => {
+    try {
+      await apiRecrutamento(`/candidaturas/${c.id}/mensagem`, json("POST", { chave }));
+      aoMudar();
+      return true;
+    } catch (e: any) {
+      setErro(e.message);
+      return false;
+    }
+  };
+
+  const enviar = async () => {
+    if (!(await registrar())) return;
+    const u = `mailto:${para.trim()}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo.replace(/\n/g, "\r\n"))}`;
+    window.open(u, "_blank");
+  };
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(`${assunto}\n\n${corpo}`);
+      setCopiado(true);
+      registrar();
+    } catch {
+      setCopiado(false);
+    }
+  };
+
+  const falta = m?.faltando ?? [];
+  const pend = c.checklist.filter((i) => !i.feito).length;
+  return (
+    <Camada aoFechar={aoFechar} tipo="mdw">
+      <Cabeca titulo={`Mensagem padrão · ${c.nome}`} aoFechar={aoFechar} />
+      <div className="fl">
+        <label>
+          Modelo
+          <select value={chave} onChange={(e) => setChave(e.target.value)}>
+            {MODELOS_ORDEM.map((k) => (
+              <option key={k} value={k}>
+                {NOME_MODELO[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+          <label>
+            Data de início
+            <input type="date" value={ad.inicio} onChange={(e) => setAd({ ...ad, inicio: e.target.value })} onBlur={(e) => e.target.value !== c.admissao.inicio && salvarAd("admissaoInicio", e.target.value)} />
+          </label>
+          <label>
+            Salário
+            <input value={ad.salario} placeholder="R$ 0,00" maxLength={40} onChange={(e) => setAd({ ...ad, salario: e.target.value })} onBlur={(e) => salvarAd("admissaoSalario", e.target.value)} />
+          </label>
+          <label>
+            Escala
+            <input value={ad.escala} placeholder="Ex.: 12x36" maxLength={80} onChange={(e) => setAd({ ...ad, escala: e.target.value })} onBlur={(e) => salvarAd("admissaoEscala", e.target.value)} />
+          </label>
+        </div>
+        {falta.length > 0 && <div className="note w">Falta preencher: {falta.join(", ")}.</div>}
+        {chave === "NOVA_ADMISSAO" && pend > 0 && <div className="note w">Atenção: {pend} item(ns) do checklist de admissão ainda pendente(s). Eles seguem listados na mensagem.</div>}
+        {m?.avisos
+          .filter((a) => !a.includes("checklist"))
+          .map((a) => (
+            <div key={a} className="note w">
+              {a}
+            </div>
+          ))}
+        <label>
+          Para
+          <input value={para} onChange={(e) => setPara(e.target.value)} />
+        </label>
+        <label>
+          Assunto
+          <input value={assunto} onChange={(e) => setAssunto(e.target.value)} />
+        </label>
+        <label>
+          Mensagem
+          <textarea rows={14} value={corpo} onChange={(e) => setCorpo(e.target.value)} />
+        </label>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={falta.length > 0 || !m} onClick={enviar}>
+            Abrir no meu e-mail
+          </button>
+          <button className="btn" disabled={!m} onClick={copiar}>
+            {copiado ? "Copiado ✓" : "Copiar mensagem"}
+          </button>
+        </div>
+        <small className="mut">Ao trocar o modelo ou os dados, o texto é preenchido de novo. Para mudar o texto padrão de todos, use “Modelos de e-mail” no menu.</small>
+      </div>
+    </Camada>
+  );
+}
+
+// ---------------------------------------------------------------- Novo candidato
+function NovoCandidato({
+  vagas,
+  opcoes,
+  vagaInicial,
+  aoFechar,
+  aoCriar,
+}: {
+  vagas: VagaRecrutamento[];
+  opcoes: OpcoesRecrutamento;
+  vagaInicial: string;
+  aoFechar: () => void;
+  aoCriar: (id: string) => void;
+}) {
+  const [f, setF] = useState({ nome: "", email: "", telefone: "", vagaId: vagaInicial || vagas[0]?.id || "", origem: opcoes.origens[0] ?? "", observacao: "" });
+  const [avaliacao, setAvaliacao] = useState(3);
+  const [pessoa, setPessoa] = useState<PessoaBusca | null>(null);
+  const [sugestoes, setSugestoes] = useState<PessoaBusca[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (pessoa || f.nome.trim().length < 3) {
+      setSugestoes([]);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      apiRecrutamento<PessoaBusca[]>(`/pessoas?busca=${encodeURIComponent(f.nome.trim())}`)
+        .then(setSugestoes)
+        .catch(() => setSugestoes([]));
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [f.nome, pessoa]);
+
+  const salvar = async () => {
+    if (!f.vagaId) return setErro("Escolha a vaga.");
+    if (!pessoa && !f.nome.trim()) return setErro("Informe o nome.");
+    setSalvando(true);
+    setErro(null);
+    try {
+      const corpo: Record<string, unknown> = { vagaId: f.vagaId, avaliacao, observacao: f.observacao || undefined };
+      if (pessoa) corpo.pessoaId = pessoa.id;
+      else Object.assign(corpo, { nome: f.nome, email: f.email || undefined, telefone: f.telefone || undefined, origem: f.origem || undefined });
+      const r = await apiRecrutamento<CandidatoDetalhe>("/candidaturas", json("POST", corpo));
+      aoCriar(r.id);
+    } catch (e: any) {
+      setErro(e.message);
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <h1 style={{ fontSize: 20, marginBottom: 14 }}>Novo candidato</h1>
+      <div className="fl">
+        {pessoa ? (
+          <div className="note">
+            Do banco de talentos: <b>{pessoa.nome}</b> · {pessoa.telefone || pessoa.email}{" "}
+            <button className="lnk" style={{ display: "inline", color: "var(--ac)" }} onClick={() => setPessoa(null)}>
+              trocar
+            </button>
+          </div>
+        ) : (
+          <>
+            <label>
+              Nome
+              <input value={f.nome} maxLength={120} onChange={(e) => setF({ ...f, nome: e.target.value })} autoFocus />
+            </label>
+            {sugestoes.length > 0 && (
+              <div className="note">
+                Já cadastrado(a)? {sugestoes.slice(0, 5).map((p) => (
+                  <button key={p.id} className="btn" style={{ margin: "4px 4px 0 0", padding: "4px 8px", fontSize: 12 }} onClick={() => setPessoa(p)}>
+                    {p.nome} · {p.telefone || p.email}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label>
+              E-mail
+              <input value={f.email} maxLength={120} onChange={(e) => setF({ ...f, email: e.target.value })} />
+            </label>
+            <label>
+              Telefone
+              <input value={f.telefone} maxLength={30} onChange={(e) => setF({ ...f, telefone: e.target.value })} />
+            </label>
+          </>
+        )}
+        <label>
+          Vaga
+          <select value={f.vagaId} onChange={(e) => setF({ ...f, vagaId: e.target.value })}>
+            {vagas.map((v) => (
+              <option key={v.id} value={v.id}>
+                {rotuloVaga(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!pessoa && (
+          <label>
+            Origem
+            <select value={f.origem} onChange={(e) => setF({ ...f, origem: e.target.value })}>
+              {opcoes.origens.map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Avaliação
+          <Estrelas valor={avaliacao} aoMudar={(v) => setAvaliacao(v || 1)} />
+        </label>
+        <label>
+          Observação (opcional)
+          <textarea rows={2} value={f.observacao} maxLength={2000} onChange={(e) => setF({ ...f, observacao: e.target.value })} />
+        </label>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={salvando} onClick={salvar}>
+            Adicionar ao funil
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
+// ---------------------------------------------------------------- Nova vaga (aberta pelo RH)
+function NovaVaga({ equipe, responsavel, aoFechar, aoCriar }: { equipe: Equipe | null; responsavel: string; aoFechar: () => void; aoCriar: () => void }) {
+  const [postos, setPostos] = useState<{ id: string; nome: string }[]>([]);
+  const [f, setF] = useState({ cargo: "", tomador: "", area: "", gestor: "", local: "", escala: "", horario: "", posicoes: "1", responsavelId: responsavel || equipe?.membros[0]?.id || "" });
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    apiRecrutamento<{ id: string; nome: string }[]>("/postos")
+      .then(setPostos)
+      .catch(() => undefined);
+  }, []);
+  const salvar = async () => {
+    if (!f.cargo.trim()) return setErro("Informe o cargo.");
+    if (!f.tomador.trim()) return setErro("Informe o condomínio (tomador).");
+    setSalvando(true);
+    setErro(null);
+    const posto = postos.find((p) => semAcento(p.nome) === semAcento(f.tomador.trim()));
+    try {
+      await apiRecrutamento(
+        "/vagas",
+        json("POST", {
+          cargo: f.cargo,
+          postoId: posto?.id,
+          tomador: posto ? undefined : f.tomador,
+          area: f.area || undefined,
+          gestor: f.gestor || undefined,
+          local: f.local || undefined,
+          escala: f.escala || undefined,
+          horario: f.horario || undefined,
+          posicoes: Math.max(1, parseInt(f.posicoes, 10) || 1),
+          responsavelId: f.responsavelId || undefined,
+        }),
+      );
+      aoCriar();
+    } catch (e: any) {
+      setErro(e.message);
+      setSalvando(false);
+    }
+  };
+  const campo = (k: keyof typeof f, rotulo: string, extra: Record<string, unknown> = {}) => (
+    <label>
+      {rotulo}
+      <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...extra} />
+    </label>
+  );
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <h1 style={{ fontSize: 20, marginBottom: 14 }}>Nova vaga</h1>
+      <div className="fl">
+        {campo("cargo", "Cargo", { list: "ut-cargos", placeholder: "Escolha ou digite", maxLength: 80, autoFocus: true })}
+        <datalist id="ut-cargos">
+          {CARGOS.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        {campo("tomador", "Tomador (condomínio)", { list: "ut-postos", placeholder: "Ex.: Cond. Residencial Vista Verde", maxLength: 160 })}
+        <datalist id="ut-postos">
+          {postos.map((p) => (
+            <option key={p.id} value={p.nome} />
+          ))}
+        </datalist>
+        {campo("area", "Área", { list: "ut-areas", maxLength: 60 })}
+        <datalist id="ut-areas">
+          {AREAS.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+        {campo("gestor", "Gestor", { maxLength: 120 })}
+        {campo("local", "Local", { maxLength: 120 })}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 90px", gap: 10 }}>
+          {campo("escala", "Escala", { maxLength: 80, placeholder: "Ex.: 12x36" })}
+          {campo("horario", "Horário", { maxLength: 60, placeholder: "Ex.: 7h às 19h" })}
+          {campo("posicoes", "Posições", { type: "number", min: 1, max: 999 })}
+        </div>
+        <label>
+          Colaborador responsável
+          <select value={f.responsavelId} onChange={(e) => setF({ ...f, responsavelId: e.target.value })}>
+            <option value="">—</option>
+            {equipe?.membros.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small className="mut">A vaga aberta pelo RH já nasce Aberta (sem a aprovação do Administrador Master, que é para as vagas dos supervisores) e aparece também na Gestão de vagas.</small>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={salvando} onClick={salvar}>
+            Abrir vaga
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
+// ---------------------------------------------------------------- Agenda / evento (formulário)
+function AgendaForm({
+  tipo,
+  equipe,
+  inicial,
+  aoFechar,
+  aoSalvar,
+}: {
+  tipo: "COMPROMISSO" | "EVENTO";
+  equipe: Equipe | null;
+  inicial?: { titulo?: string; data?: string; candidaturaId?: string; responsavelId?: string; categoria?: CategoriaEvento };
+  aoFechar: () => void;
+  aoSalvar: (data: string) => void;
+}) {
+  const [f, setF] = useState({
+    titulo: inicial?.titulo ?? "",
+    data: inicial?.data ?? hojeBrasilia(),
+    hora: "",
+    local: "",
+    categoria: inicial?.categoria ?? ("ANIVERSARIANTES" as CategoriaEvento),
+    responsavelId: inicial?.responsavelId ?? "",
+  });
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const salvar = async () => {
+    if (!f.titulo.trim()) return setErro(tipo === "EVENTO" ? "Informe o nome do evento." : "Informe o que é.");
+    if (!f.data) return setErro("Informe a data.");
+    const hora = f.hora || (tipo === "EVENTO" ? "09:00" : "");
+    if (!hora) return setErro("Informe a hora.");
+    setSalvando(true);
+    setErro(null);
+    try {
+      await apiRecrutamento(
+        "/agenda",
+        json("POST", {
+          tipo,
+          titulo: f.titulo,
+          data: f.data,
+          hora,
+          local: f.local || undefined,
+          categoria: tipo === "EVENTO" ? f.categoria : undefined,
+          responsavelId: f.responsavelId || undefined,
+          candidaturaId: inicial?.candidaturaId,
+        }),
+      );
+      aoSalvar(f.data);
+    } catch (e: any) {
+      setErro(e.message);
+      setSalvando(false);
+    }
+  };
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <h1 style={{ fontSize: 20, marginBottom: 14 }}>{tipo === "EVENTO" ? "Novo evento de RH" : "Novo compromisso"}</h1>
+      <div className="fl">
+        <label>
+          {tipo === "EVENTO" ? "Nome do evento" : "O que é"}
+          <input
+            value={f.titulo}
+            maxLength={160}
+            autoFocus
+            placeholder={tipo === "EVENTO" ? "Ex.: Aniversariantes de dezembro" : "Ex.: Entrevista com Ana Beatriz"}
+            onChange={(e) => setF({ ...f, titulo: e.target.value })}
+          />
+        </label>
+        {tipo === "EVENTO" && (
+          <label>
+            Tipo
+            <select value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value as CategoriaEvento })}>
+              {CATEGORIAS.map(([v, n]) => (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Data
+          <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} />
+        </label>
+        <label>
+          Hora
+          <input type="time" value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} />
+        </label>
+        {tipo === "EVENTO" && (
+          <label>
+            Local
+            <input value={f.local} maxLength={120} onChange={(e) => setF({ ...f, local: e.target.value })} />
+          </label>
+        )}
+        <label>
+          {tipo === "EVENTO" ? "Colaborador responsável" : "Colaborador"}
+          <select value={f.responsavelId} onChange={(e) => setF({ ...f, responsavelId: e.target.value })}>
+            <option value="">{tipo === "EVENTO" ? "— (avisa toda a equipe)" : "— (avisa toda a equipe)"}</option>
+            {equipe?.membros.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={salvando} onClick={salvar}>
+            {tipo === "EVENTO" ? "Salvar evento" : "Salvar compromisso"}
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
+// ---------------------------------------------------------------- Ordem de implantação
+const ORDEM_VAZIA = (): Omit<OrdemImplantacao, "id" | "pdf" | "atualizadoPorNome" | "atualizadoEm"> => ({
+  tomador: "",
+  endereco: "",
+  contato: "",
+  telefone: "",
+  inicio: "",
+  status: "Em implantação",
+  uniforme: "",
+  observacao: "",
+  postos: [{ cargo: "", quantidade: 1, salario: "", escala: "", beneficios: "" }],
+});
+
+// Abre a janela antes de buscar o link (o navegador não bloqueia) e depois
+// leva ao PDF (link temporário de 1 hora).
+async function baixarPdf(o: OrdemImplantacao) {
+  const janela = window.open("", "_blank");
+  try {
+    const r = await apiRecrutamento<{ url: string }>(`/ordens/${o.id}/pdf`);
+    if (janela) janela.location.href = r.url;
+    else window.location.href = r.url;
+  } catch (e: any) {
+    if (janela) janela.document.body.innerText = e.message ?? "Não foi possível abrir o PDF.";
+  }
+}
+
+function OrdemForm({ ordem, tomadores, aoFechar, aoSalvar }: { ordem: OrdemImplantacao | null; tomadores: string[]; aoFechar: () => void; aoSalvar: (id: string) => void }) {
+  const [o, setO] = useState(() => (ordem ? { ...ordem, postos: ordem.postos.map((p) => ({ ...p })) } : ORDEM_VAZIA()));
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const setP = (i: number, k: keyof PostoOrdem, v: string) => setO({ ...o, postos: o.postos.map((p, j) => (j === i ? { ...p, [k]: k === "quantidade" ? Number(v) || 1 : v } : p)) });
+
+  const salvar = async () => {
+    const postos = o.postos.filter((p) => p.cargo.trim());
+    if (!o.tomador.trim() || !postos.length) return setErro("Informe o condomínio e ao menos um posto com cargo.");
+    if (arquivo && arquivo.size > 20 * 1024 * 1024) return setErro("O PDF passa de 20 MB.");
+    setSalvando(true);
+    setErro(null);
+    try {
+      const corpo = {
+        tomador: o.tomador,
+        endereco: o.endereco,
+        contato: o.contato,
+        telefone: o.telefone,
+        inicio: o.inicio,
+        status: o.status,
+        uniforme: o.uniforme,
+        observacao: o.observacao,
+        postos: postos.map((p) => ({ cargo: p.cargo, quantidade: p.quantidade || 1, salario: p.salario, escala: p.escala, beneficios: p.beneficios })),
+      };
+      const salvo = ordem ? await apiRecrutamento<OrdemImplantacao>(`/ordens/${ordem.id}`, json("PUT", corpo)) : await apiRecrutamento<OrdemImplantacao>("/ordens", json("POST", corpo));
+      if (arquivo) {
+        const fd = new FormData();
+        fd.append("arquivo", arquivo);
+        try {
+          await apiRecrutamento(`/ordens/${salvo.id}/pdf`, { method: "POST", body: fd });
+        } catch (e: any) {
+          setErro(`Ordem salva, mas o PDF não foi enviado: ${e.message}`);
+          setSalvando(false);
+          return;
+        }
+      }
+      aoSalvar(salvo.id);
+    } catch (e: any) {
+      setErro(`Não foi possível salvar (${e.message}). Seus dados continuam na tela.`);
+      setSalvando(false);
+    }
+  };
+
+  const g = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 } as const;
+  const campo = (k: "tomador" | "endereco" | "contato" | "telefone" | "inicio", rotulo: string, extra: Record<string, unknown> = {}) => (
+    <label>
+      {rotulo}
+      <input value={o[k]} onChange={(e) => setO({ ...o, [k]: e.target.value })} {...extra} />
+    </label>
+  );
+  return (
+    <Camada aoFechar={aoFechar} tipo="mdw">
+      <h1 style={{ fontSize: 20, marginBottom: 12 }}>{ordem ? "Editar" : "Nova"} ordem de implantação</h1>
+      <div className="fl">
+        <div style={{ border: "1px dashed var(--ln)", borderRadius: 10, padding: 12, display: "grid", gap: 8 }}>
+          <b>PDF da ordem de implantação</b>
+          {ordem?.pdf && !arquivo && (
+            <span className="mut">
+              Anexado: {ordem.pdf.nome} ({kb(ordem.pdf.tamanho)})
+            </span>
+          )}
+          <input type="file" accept="application/pdf,.pdf" aria-label="Arquivo PDF" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+          <small className="mut">O PDF fica guardado na ordem (baixar e abrir). Preencha os campos abaixo conferindo o documento.</small>
+        </div>
+        {campo("tomador", "Condomínio (tomador)", { list: "ut-tms", maxLength: 160 })}
+        <datalist id="ut-tms">
+          {tomadores.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        {campo("endereco", "Endereço", { maxLength: 250 })}
+        <div style={g}>
+          {campo("contato", "Contato (síndico / administradora)", { maxLength: 160 })}
+          {campo("telefone", "Telefone", { maxLength: 40 })}
+        </div>
+        <div style={g}>
+          {campo("inicio", "Início do contrato", { type: "date" })}
+          <label>
+            Status
+            <select value={o.status} onChange={(e) => setO({ ...o, status: e.target.value })}>
+              {["Em implantação", "Ativa", "Suspensa"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <h2 style={{ fontSize: 15, margin: "8px 0 0" }}>Postos e valores combinados</h2>
+        <datalist id="ut-cargos2">
+          {CARGOS.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        {o.postos.map((p, i) => (
+          <div key={i} style={{ border: "1px solid var(--ln)", borderRadius: 10, padding: 10, display: "grid", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 80px", gap: 8 }}>
+              <input list="ut-cargos2" placeholder="Cargo" value={p.cargo} maxLength={80} onChange={(e) => setP(i, "cargo", e.target.value)} aria-label="Cargo" />
+              <input type="number" min={1} value={p.quantidade} onChange={(e) => setP(i, "quantidade", e.target.value)} aria-label="Quantidade" />
+            </div>
+            <div style={g}>
+              <input placeholder="Salário (R$)" value={p.salario} maxLength={60} onChange={(e) => setP(i, "salario", e.target.value)} aria-label="Salário" />
+              <input placeholder="Escala / horário" value={p.escala} maxLength={120} onChange={(e) => setP(i, "escala", e.target.value)} aria-label="Escala" />
+            </div>
+            <input placeholder="Benefícios (VT, VR, seguro...)" value={p.beneficios} maxLength={300} onChange={(e) => setP(i, "beneficios", e.target.value)} aria-label="Benefícios" />
+            <div>
+              <button className="btn" onClick={() => setO({ ...o, postos: o.postos.filter((_, j) => j !== i) })}>
+                Remover posto
+              </button>
+            </div>
+          </div>
+        ))}
+        <div>
+          <button className="btn" onClick={() => setO({ ...o, postos: [...o.postos, { cargo: "", quantidade: 1, salario: "", escala: "", beneficios: "" }] })}>
+            + Adicionar posto
+          </button>
+        </div>
+        <label>
+          Uniforme e EPIs
+          <textarea rows={2} value={o.uniforme} maxLength={1000} onChange={(e) => setO({ ...o, uniforme: e.target.value })} />
+        </label>
+        <label>
+          Outros combinados (regras do posto, rendição, feriados, faturamento...)
+          <textarea rows={4} value={o.observacao} maxLength={4000} onChange={(e) => setO({ ...o, observacao: e.target.value })} />
+        </label>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={salvando} onClick={salvar}>
+            {salvando ? "Salvando..." : "Salvar ordem"}
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
+function OrdemVer({ o, vagas, aoFechar, aoEditar, aoExcluir }: { o: OrdemImplantacao; vagas: VagaRecrutamento[]; aoFechar: () => void; aoEditar: () => void; aoExcluir: () => void }) {
+  const [confirmar, setConfirmar] = useState(false);
+  const ligadas = vagas.filter((v) => acharCombinado([o], v.postoNome, v.funcao) || semAcento(v.postoNome).includes(semAcento(o.tomador)));
+  const h = (t: string) => <h2 style={{ fontSize: 14, margin: "16px 0 4px" }}>{t}</h2>;
+  return (
+    <Camada aoFechar={aoFechar} tipo="mdw">
+      <Cabeca titulo={o.tomador} sub={o.endereco} aoFechar={aoFechar} />
+      <p>
+        <span className="pill">{o.status}</span> &nbsp; Início: <b>{dmy(o.inicio)}</b> · Contato: <b>{o.contato || "—"}</b> {o.telefone}
+      </p>
+      <div className="scroll">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Cargo</th>
+              <th>Qtd.</th>
+              <th>Salário</th>
+              <th>Escala / horário</th>
+              <th>Benefícios</th>
+            </tr>
+          </thead>
+          <tbody>
+            {o.postos.map((p, i) => (
+              <tr key={i}>
+                <td>
+                  <b>{p.cargo}</b>
+                </td>
+                <td>{p.quantidade}</td>
+                <td>{p.salario || "—"}</td>
+                <td>{p.escala || "—"}</td>
+                <td>{p.beneficios || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {h("Uniforme e EPIs")}
+      <p style={{ margin: 0 }}>{o.uniforme || "—"}</p>
+      {h("Outros combinados")}
+      <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{o.observacao || "—"}</p>
+      {h("Documento da ordem")}
+      {o.pdf ? (
+        <div className="bar" style={{ alignItems: "center" }}>
+          <button className="btn p" onClick={() => baixarPdf(o)}>
+            Baixar PDF
+          </button>
+          <span className="mut">
+            {o.pdf.nome} · {kb(o.pdf.tamanho)}
+          </span>
+        </div>
+      ) : (
+        <p className="mut" style={{ margin: 0 }}>
+          Nenhum PDF enviado.
+        </p>
+      )}
+      {h("Vagas ligadas a este condomínio")}
+      <p style={{ margin: 0 }}>{ligadas.length ? ligadas.map((v) => v.funcao).join(", ") : "Nenhuma vaga aberta."}</p>
+      <div className="bar" style={{ marginTop: 18 }}>
+        <button className="btn p" onClick={aoEditar}>
+          Editar
+        </button>
+        <button className="btn" onClick={() => (confirmar ? aoExcluir() : setConfirmar(true))}>
+          {confirmar ? "Clique para confirmar" : "Excluir"}
+        </button>
+      </div>
+    </Camada>
+  );
+}
+
+// ---------------------------------------------------------------- Tela principal
 export default function Recrutamento() {
-  const [aba, setAba] = useState<Aba>("painel");
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const inicial = params.get("aba") as Vista | null;
+  const [view, setView] = useState<Vista>(inicial && VISTAS.includes(inicial) ? inicial : "painel");
+  const [tema, setTemaUt] = useState(temaUt());
   const [opcoes, setOpcoes] = useState<OpcoesRecrutamento | null>(null);
   const [painel, setPainel] = useState<Painel | null>(null);
   const [vagas, setVagas] = useState<VagaRecrutamento[]>([]);
-  const [candidatos, setCandidatos] = useState<CandidatoLista[]>([]);
+  const [cands, setCands] = useState<CandidatoLista[]>([]);
   const [semana, setSemana] = useState<Semana | null>(null);
-  const [dataSemana, setDataSemana] = useState(hojeBrasilia());
-  const [filtroVaga, setFiltroVaga] = useState("");
-  const [busca, setBusca] = useState("");
-  const [incluirEncerradas, setIncluirEncerradas] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
-  const [novo, setNovo] = useState(false);
+  const [equipe, setEquipe] = useState<Equipe | null>(null);
+  const [resumo, setResumo] = useState<ResumoAgenda | null>(null);
+  const [ordens, setOrdens] = useState<OrdemImplantacao[]>([]);
+  const [modelos, setModelos] = useState<Modelo[]>([]);
+  const [emailDp, setEmailDp] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const [arrastandoSobre, setArrastandoSobre] = useState<Etapa | null>(null);
+  const [encerradas, setEncerradas] = useState(false);
+  const [atualizado, setAtualizado] = useState(new Date());
+  // filtros (iguais ao protótipo)
+  const [fv, setFv] = useState("");
+  const [q, setQ] = useState("");
+  const [fr, setFr] = useState("");
+  const [fa, setFa] = useState("");
+  const [fc, setFc] = useState("");
+  const [qo, setQo] = useState("");
+  const [vd, setVd] = useState("");
+  const [wo, setWo] = useState(0);
+  const [ad, setAd] = useState(hojeBrasilia());
+  const [agenda, setAgenda] = useState<ItemAgenda[]>([]);
+  const [eventos, setEventos] = useState<ItemAgenda[]>([]);
+  // janelas
+  const [ficha, setFicha] = useState<string | null>(null);
+  const [novoC, setNovoC] = useState(false);
+  const [novaV, setNovaV] = useState(false);
+  const [novoE, setNovoE] = useState<"COMPROMISSO" | "EVENTO" | null>(null);
+  const [ordemVer, setOrdemVer] = useState<string | null>(null);
+  const [ordemForm, setOrdemForm] = useState<OrdemImplantacao | null | "nova">(null);
+  const [over, setOver] = useState<Etapa | null>(null);
+  const [toasts, setToasts] = useState<{ id: string; titulo: string; texto: string }[]>([]);
+  const avisados = useRef(new Set<string>());
+
+  const nomeLogado = (localStorage.getItem("uzellar_nome") ?? "").trim() || "Usuário";
+  const perfil = getPerfil();
+  const membros = equipe?.membros ?? [];
+
+  useEffect(() => {
+    const id = "ut-manrope";
+    if (!document.getElementById(id)) {
+      const l = document.createElement("link");
+      l.id = id;
+      l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap";
+      document.head.appendChild(l);
+    }
+    // O tema claro do Uzellar inverte a página inteira; aqui o Talentos usa
+    // as cores próprias do protótipo, então a inversão fica desligada
+    // enquanto esta tela está aberta (e volta ao sair).
+    const html = document.documentElement;
+    const neutro = () => html.setAttribute("data-tema", "escuro");
+    neutro();
+    const m = () => {
+      setTemaUt(temaUt());
+      neutro();
+    };
+    window.addEventListener("uzellar-tema", m);
+    return () => {
+      window.removeEventListener("uzellar-tema", m);
+      aplicarTema();
+    };
+  }, []);
+
+  const go = (v: Vista) => {
+    setView(v);
+    if (params.get("aba")) setParams({}, { replace: true });
+    window.scrollTo({ top: 0 });
+  };
+
+  // ---- carregar ----
+  const carregarSemana = useCallback(() => {
+    const ref = somarDias(hojeBrasilia(), -7 * wo);
+    apiRecrutamento<Semana>(`/semana?data=${ref}`)
+      .then((s) => {
+        setSemana(s);
+        setAtualizado(new Date());
+      })
+      .catch(() => undefined);
+  }, [wo]);
+
+  const carregarResumo = useCallback(() => {
+    apiRecrutamento<ResumoAgenda>("/agenda/resumo")
+      .then(setResumo)
+      .catch(() => undefined);
+  }, []);
 
   const carregarTudo = useCallback(async () => {
     try {
       const [p, v, c] = await Promise.all([
         apiRecrutamento<Painel>("/painel"),
-        apiRecrutamento<VagaRecrutamento[]>(`/vagas${incluirEncerradas ? "?todas=1" : ""}`),
-        apiRecrutamento<CandidatoLista[]>(`/candidaturas${incluirEncerradas ? "?vagas=TODAS" : ""}`),
+        apiRecrutamento<VagaRecrutamento[]>(`/vagas${encerradas ? "?todas=1" : ""}`),
+        apiRecrutamento<CandidatoLista[]>(`/candidaturas${encerradas ? "?vagas=TODAS" : ""}`),
       ]);
       setPainel(p);
       setVagas(v);
-      setCandidatos(c);
+      setCands(c);
       setErro(null);
     } catch (e: any) {
       setErro(e.message);
     }
-  }, [incluirEncerradas]);
+  }, [encerradas]);
 
-  const carregarSemana = useCallback(() => {
-    apiRecrutamento<Semana>(`/semana?data=${dataSemana}`)
-      .then(setSemana)
+  const carregarOrdens = useCallback(() => {
+    apiRecrutamento<OrdemImplantacao[]>("/ordens")
+      .then(setOrdens)
       .catch(() => undefined);
-  }, [dataSemana]);
+  }, []);
+
+  const carregarAgenda = useCallback(() => {
+    apiRecrutamento<ItemAgenda[]>(`/agenda?tipo=COMPROMISSO&de=${ad}&ate=${ad}`)
+      .then(setAgenda)
+      .catch(() => undefined);
+  }, [ad]);
+  const carregarEventos = useCallback(() => {
+    apiRecrutamento<ItemAgenda[]>("/agenda?tipo=EVENTO")
+      .then(setEventos)
+      .catch(() => undefined);
+  }, []);
+  const carregarModelos = useCallback(() => {
+    apiRecrutamento<Modelo[]>("/modelos")
+      .then(setModelos)
+      .catch(() => undefined);
+    apiRecrutamento<{ emailDp: string }>("/config")
+      .then((c) => setEmailDp(c.emailDp))
+      .catch(() => undefined);
+  }, []);
+  const carregarEquipe = useCallback(() => {
+    apiRecrutamento<Equipe>("/equipe")
+      .then(setEquipe)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     apiRecrutamento<OpcoesRecrutamento>("/opcoes")
       .then(setOpcoes)
       .catch((e) => setErro(e.message));
-  }, []);
+    carregarEquipe();
+    carregarResumo();
+    carregarOrdens();
+    carregarEventos();
+    carregarModelos();
+  }, [carregarEquipe, carregarResumo, carregarOrdens, carregarEventos, carregarModelos]);
   useEffect(() => {
     carregarTudo();
   }, [carregarTudo]);
-  useEffect(() => {
-    carregarSemana();
-  }, [carregarSemana]);
+  useEffect(carregarSemana, [carregarSemana]);
+  useEffect(carregarAgenda, [carregarAgenda]);
 
-  // Números da semana: atualiza sozinho a cada 10 segundos (aba aberta).
+  // Números e painel: atualizam sozinhos a cada 10 s (com a tela aberta).
   useEffect(() => {
-    if (aba !== "semana" && aba !== "painel") return;
+    if (view !== "numeros" && view !== "painel") return;
     const t = window.setInterval(() => {
-      if (document.visibilityState === "visible") carregarSemana();
+      if (document.visibilityState === "visible" && !ficha) {
+        carregarSemana();
+        if (view === "painel") carregarTudo();
+      }
     }, 10_000);
     return () => window.clearInterval(t);
-  }, [aba, carregarSemana]);
+  }, [view, ficha, carregarSemana, carregarTudo]);
+
+  // Aviso na tela 5 minutos antes (com bipe e notificação do navegador).
+  useEffect(() => {
+    const t = window.setInterval(carregarResumo, 60_000);
+    return () => window.clearInterval(t);
+  }, [carregarResumo]);
+  useEffect(() => {
+    const conferir = () => {
+      if (!resumo) return;
+      const agora = Date.now();
+      const itens = [...resumo.agendaHoje, ...resumo.proximosEventos.filter((e) => e.data === resumo.hoje)];
+      for (const e of itens) {
+        if (e.concluido || avisados.current.has(e.id)) continue;
+        const ms = new Date(`${e.data}T${e.hora}:00-03:00`).getTime() - agora;
+        if (ms <= 300_000 && ms > -300_000) {
+          avisados.current.add(e.id);
+          const min = Math.max(0, Math.ceil(ms / 60_000));
+          setToasts((l) => [...l, { id: e.id, titulo: min > 0 ? `Em ${min} min` : "Agora", texto: `${e.titulo} · ${e.hora}` }]);
+          try {
+            if ("Notification" in window && Notification.permission === "granted") new Notification("Ulrik Talentos", { body: `${e.titulo} às ${e.hora}` });
+          } catch {
+            /* sem notificação */
+          }
+          try {
+            const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+            const c = new Ctx();
+            const o = c.createOscillator();
+            const g = c.createGain();
+            o.connect(g);
+            g.connect(c.destination);
+            g.gain.value = 0.08;
+            o.frequency.value = 880;
+            o.start();
+            o.stop(c.currentTime + 0.25);
+          } catch {
+            /* sem som */
+          }
+        }
+      }
+    };
+    conferir();
+    const t = window.setInterval(conferir, 15_000);
+    return () => window.clearInterval(t);
+  }, [resumo]);
 
   const aoMudar = () => {
     carregarTudo();
     carregarSemana();
+    carregarResumo();
+    carregarAgenda();
   };
 
-  const vagasAtivas = useMemo(() => vagas.filter((v) => ["ABERTA", "EM_TRIAGEM", "CONTRATADO", "AGUARDANDO_CONFIRMACAO"].includes(v.status)), [vagas]);
-
-  const filtrados = useMemo(() => {
-    const t = busca
-      .trim()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase();
-    const d = busca.replace(/\D/g, "");
-    return candidatos.filter((c) => {
-      if (filtroVaga && c.vagaId !== filtroVaga) return false;
-      if (!t) return true;
-      const nome = c.nome.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-      return nome.includes(t) || (d.length >= 4 && c.telefone.replace(/\D/g, "").includes(d)) || (c.email ?? "").toLowerCase().includes(t);
-    });
-  }, [candidatos, filtroVaga, busca]);
+  // ---- derivados ----
+  const vagasAtivas = useMemo(() => vagas.filter((v) => ATIVAS.includes(v.status)), [vagas]);
+  const filt = useMemo(() => {
+    const t = semAcento(q.trim());
+    const d = q.replace(/\D/g, "");
+    return cands.filter(
+      (c) =>
+        (!fv || c.vagaId === fv) &&
+        (!t || semAcento(c.nome).includes(t) || (d.length >= 4 && c.telefone.replace(/\D/g, "").includes(d)) || (c.email ?? "").toLowerCase().includes(t)),
+    );
+  }, [cands, fv, q]);
+  const nomeEtapa = (e: Etapa) => opcoes?.etapas.find((x) => x.valor === e)?.rotulo ?? e;
 
   const mover = async (id: string, etapa: Etapa) => {
-    const c = candidatos.find((x) => x.id === id);
+    const c = cands.find((x) => x.id === id);
     if (!c || c.etapa === etapa) return;
-    setCandidatos((lista) => lista.map((x) => (x.id === id ? { ...x, etapa } : x)));
+    setCands((l) => l.map((x) => (x.id === id ? { ...x, etapa, diasSemAtualizar: 0, parado: false } : x)));
     try {
       await apiRecrutamento(`/candidaturas/${id}`, json("PATCH", { etapa }));
       aoMudar();
@@ -821,33 +1411,50 @@ export default function Recrutamento() {
       carregarTudo();
     }
   };
+  const setStatus = async (id: string, statusContato: StatusContato) => {
+    setCands((l) => l.map((x) => (x.id === id ? { ...x, statusContato } : x)));
+    try {
+      await apiRecrutamento(`/candidaturas/${id}`, json("PATCH", { statusContato }));
+      aoMudar();
+    } catch (e: any) {
+      setErro(e.message);
+      carregarTudo();
+    }
+  };
+  const setResp = async (vagaId: string, responsavelId: string) => {
+    setVagas((l) => l.map((v) => (v.id === vagaId ? { ...v, rhResponsavelId: responsavelId || null, rhResponsavelNome: membros.find((m) => m.id === responsavelId)?.nome ?? null } : v)));
+    try {
+      await apiRecrutamento(`/vagas/${vagaId}/responsavel`, json("PATCH", { responsavelId }));
+    } catch (e: any) {
+      setErro(e.message);
+      carregarTudo();
+    }
+  };
 
-  const nomeLogado = (localStorage.getItem("uzellar_nome") ?? "").trim().split(" ")[0];
+  // métricas por colaborador (aba Vagas)
+  const met = (r: string) => {
+    const vs = vagas.filter((v) => !r || v.rhResponsavelId === r);
+    const cs = vs.reduce((a, v) => a + v.candidatos, 0);
+    const h = vs.reduce((a, v) => a + v.contratados, 0);
+    const pos = vs.reduce((a, v) => a + (v.posicoes || 1), 0);
+    const par = vs.reduce((a, v) => a + v.parados, 0);
+    const preenchidas = vs.reduce((a, v) => a + Math.min(v.contratados, v.posicoes || 1), 0);
+    return {
+      vs: vs.length,
+      cs,
+      h,
+      par,
+      tm: tempoMedio(vs.flatMap((v) => v.diasContratacao)),
+      pre: pos ? Math.round((preenchidas / pos) * 100) : 0,
+      conv: cs ? Math.round((h / cs) * 100) : 0,
+    };
+  };
 
-  const abaBotao = (a: Aba, texto: string) => (
-    <button
-      key={a}
-      type="button"
-      onClick={() => setAba(a)}
-      style={{
-        fontSize: 13,
-        padding: "8px 14px",
-        borderRadius: 999,
-        cursor: "pointer",
-        border: aba === a ? "1px solid transparent" : `1px solid ${CORES.borda}`,
-        background: aba === a ? CORES.vermelho : "transparent",
-        color: aba === a ? "#fff" : CORES.textoSecundario,
-        fontWeight: 600,
-        fontFamily: FONTES.corpo,
-      }}
-    >
-      {texto}
-    </button>
-  );
-
-  const filtroBarra = (
-    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-      <select style={{ ...campo, width: "auto", minWidth: 240, flex: "1 1 240px" }} value={filtroVaga} onChange={(e) => setFiltroVaga(e.target.value)}>
+  // ---- pedaços ----
+  const tools = () => (
+    <div className="bar">
+      <input placeholder="Buscar candidato" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
+      <select value={fv} onChange={(e) => setFv(e.target.value)} aria-label="Filtrar vaga">
         <option value="">Todas as vagas</option>
         {vagas.map((v) => (
           <option key={v.id} value={v.id}>
@@ -855,472 +1462,1194 @@ export default function Recrutamento() {
           </option>
         ))}
       </select>
-      <input style={{ ...campo, width: "auto", flex: "1 1 200px" }} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" />
-      <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, color: CORES.textoSecundario, fontFamily: FONTES.corpo }}>
-        <input type="checkbox" checked={incluirEncerradas} onChange={(e) => setIncluirEncerradas(e.target.checked)} />
-        incluir vagas encerradas
-      </label>
+      <button className="btn p" disabled={!vagasAtivas.length} onClick={() => setNovoC(true)}>
+        + Novo candidato
+      </button>
     </div>
   );
 
-  return (
-    <div style={{ background: CORES.fundo, minHeight: "100vh", display: "flex" }}>
-      <NavAdmin />
-      <div style={{ flex: 1, padding: "2.5rem 1.5rem", minWidth: 0 }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4, flexWrap: "wrap" }}>
-            <p style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Recrutamento</p>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#a78bfa", background: "rgba(167,139,250,0.12)", border: "1px solid rgba(167,139,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-              🧲 Ulrik Talentos · só RH
-            </span>
-          </div>
-          <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 14px", fontFamily: FONTES.corpo }}>
-            {saudacao()}
-            {nomeLogado ? `, ${nomeLogado}` : ""}! Triagem, funil e admissão dos candidatos das vagas aprovadas na Gestão de vagas.
-          </p>
+  const tabSem = () => {
+    if (!semana) return <span className="mut">Carregando...</span>;
+    const L: [keyof Semana["departamento"], string][] = [
+      ["triados", "Triados (entraram no funil)"],
+      ["contatos", "Contatos realizados"],
+      ["entrevistas", "Entrevistas (RH + gestor)"],
+      ["propostas", "Propostas"],
+      ["admissoes", "Admissões iniciadas"],
+      ["contratados", "Contratados"],
+      ["recusas", "Recusas (não tem interesse)"],
+      ["incorretos", "Contatos incorretos"],
+    ];
+    return (
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th>Indicador</th>
+            <th>Departamento</th>
+            {semana.colaboradores.map((c) => (
+              <th key={c.id}>{c.nome}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {L.map(([k, n]) => (
+            <tr key={k}>
+              <td>{n}</td>
+              <td style={{ fontWeight: 800 }}>{semana.departamento[k]}</td>
+              {semana.colaboradores.map((c) => (
+                <td key={c.id}>{c.numeros[k]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  };
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}>
-            {abaBotao("painel", "📊 Painel")}
-            {abaBotao("funil", "🧲 Funil")}
-            {abaBotao("candidatos", "👥 Candidatos")}
-            {abaBotao("vagas", "📋 Vagas")}
-            {abaBotao("semana", "📅 Números da semana")}
-            {abaBotao("mensagens", "✉️ Modelos de mensagem")}
-            <button type="button" onClick={() => setNovo(true)} disabled={!opcoes} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 18px", fontSize: 14, marginLeft: "auto" }}>
-              ＋ Novo candidato
+  const mini = () => {
+    const l = resumo?.agendaHoje ?? [];
+    return l.length ? (
+      l.map((e) => (
+        <div key={e.id} style={{ display: "flex", gap: 10, padding: "6px 0" }}>
+          <b>{e.hora}</b>
+          <span style={e.concluido ? { textDecoration: "line-through", color: "var(--mut)" } : undefined}>{e.titulo}</span>
+        </div>
+      ))
+    ) : (
+      <span className="mut">Nada agendado para hoje.</span>
+    );
+  };
+  const rhMini = () => {
+    const l = (resumo?.proximosEventos ?? []).slice(0, 3);
+    return l.length ? (
+      l.map((e) => (
+        <div key={e.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "6px 0" }}>
+          <b>{dm(e.data)}</b>
+          <span>{e.titulo}</span>
+          <span className="pill" style={{ marginLeft: "auto" }}>
+            {e.categoriaNome}
+          </span>
+        </div>
+      ))
+    ) : (
+      <span className="mut">Nenhum evento de RH marcado.</span>
+    );
+  };
+
+  // ---- telas ----
+  const telaPainel = () => {
+    const p = painel;
+    const max = Math.max(...(p?.porEtapa.map((e) => e.total) ?? [0]), 1);
+    const totOrigem = Math.max(p?.porOrigem.reduce((a, b) => a + b.total, 0) ?? 0, 1);
+    return (
+      <>
+        <div className="top">
+          <div>
+            <h1>{saud()}, time de R&amp;S</h1>
+            <span className="mut">{frase()}</span>
+          </div>
+          <button className="btn p" disabled={!vagasAtivas.length} onClick={() => setNovoC(true)}>
+            + Novo candidato
+          </button>
+        </div>
+        <div className="stats">
+          <div className="st">
+            <b>{p?.vagasAbertas ?? "—"}</b>
+            <span>vagas abertas</span>
+          </div>
+          <div className="st">
+            <b>{p?.emAndamento ?? "—"}</b>
+            <span>candidatos em andamento</span>
+          </div>
+          <div className={`st ${p?.parados ? "al" : ""}`}>
+            <b>{p?.parados ?? "—"}</b>
+            <span>parados há 5+ dias</span>
+          </div>
+          <div className="st">
+            <b>{p?.contratacoesMes ?? "—"}</b>
+            <span>contratações no mês</span>
+          </div>
+        </div>
+        <div className="g2">
+          <div className="panel">
+            <h2>Candidatos por etapa</h2>
+            {p?.porEtapa.map((e) => (
+              <div key={e.etapa} className="row">
+                <span>{e.rotulo}</span>
+                <div className="trk">
+                  <i style={{ width: `${(e.total / max) * 100}%` }} />
+                </div>
+                <b>{e.total}</b>
+              </div>
+            ))}
+          </div>
+          <div className="panel">
+            <h2>Precisam de atenção</h2>
+            {p?.atencao.length ? (
+              p.atencao.map((c) => (
+                <div key={c.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--ln)", cursor: "pointer" }} onClick={() => setFicha(c.id)}>
+                  <b>{c.nome}</b>
+                  <br />
+                  <small className="mut">
+                    {c.vaga ? c.vaga.funcao : "—"} · {nomeEtapa(c.etapa)} · {ago(c.diasSemAtualizar)}
+                  </small>
+                </div>
+              ))
+            ) : (
+              <span className="mut">Nenhum candidato parado. Bom trabalho!</span>
+            )}
+          </div>
+        </div>
+        <div className="panel scroll">
+          <h2>Números da semana</h2>
+          {tabSem()}
+          <p style={{ margin: "12px 0 0" }}>
+            <button className="btn" onClick={() => go("numeros")}>
+              Ver detalhes e semanas anteriores
             </button>
-          </div>
-
-          {erro && <p style={ESTILO_ERRO}>{erro}</p>}
-
-          {/* ---------------- Painel ---------------- */}
-          {aba === "painel" && painel && (
-            <>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
-                <Numero rotulo="Vagas em andamento" valor={painel.vagasAbertas} />
-                <Numero rotulo="Candidatos em andamento" valor={painel.emAndamento} />
-                <Numero rotulo={`Parados há ${opcoes?.diasParado ?? 5}+ dias`} valor={painel.parados} cor={painel.parados ? CORES.vermelho : "#22c55e"} />
-                <Numero rotulo="Contratações" valor={painel.contratacoes} nota={`${painel.contratacoesMes} neste mês`} cor="#22c55e" />
-                <Numero
-                  rotulo="Tempo médio de contratação"
-                  valor={painel.tempoMedioContratacaoDias === null ? "—" : `${String(painel.tempoMedioContratacaoDias).replace(".", ",")} dias`}
-                  nota="da entrada no funil até contratado"
-                />
+          </p>
+        </div>
+        <div className="panel">
+          <h2>Agenda de hoje</h2>
+          {mini()}
+        </div>
+        <div className="panel">
+          <h2>Próximos eventos de RH</h2>
+          {rhMini()}
+        </div>
+        <div className="panel">
+          <h2>De onde vêm os candidatos</h2>
+          {p?.porOrigem.map((o) => (
+            <div key={o.nome} className="row">
+              <span>{o.nome}</span>
+              <div className="trk">
+                <i style={{ width: `${(o.total / totOrigem) * 100}%` }} />
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginBottom: 16 }}>
-                <Cartao>
-                  <p style={titulo2}>Candidatos por etapa</p>
-                  {painel.porEtapa.map((e) => {
-                    const max = Math.max(1, ...painel.porEtapa.map((x) => x.total));
-                    return (
-                      <div key={e.etapa} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, fontSize: 12, color: CORES.textoSecundario }}>
-                        <span style={{ width: 120 }}>{e.rotulo}</span>
-                        <div style={{ flex: 1, height: 10, borderRadius: 999, background: "rgba(255,255,255,0.05)" }}>
-                          <div style={{ width: `${(e.total / max) * 100}%`, height: "100%", borderRadius: 999, background: COR_ETAPA[e.etapa] }} />
-                        </div>
-                        <strong style={{ color: CORES.texto, width: 26, textAlign: "right" }}>{e.total}</strong>
-                      </div>
-                    );
-                  })}
-                </Cartao>
-                <Cartao>
-                  <p style={titulo2}>⏰ Precisam de atenção ({painel.parados})</p>
-                  {painel.atencao.length === 0 ? (
-                    <p style={{ fontSize: 12, color: "#22c55e", margin: 0 }}>Nenhum candidato parado. 👏</p>
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      {painel.atencao.map((c) => (
-                        <CartaoCandidato key={c.id} c={c} aoAbrir={() => setAberto(c.id)} />
-                      ))}
-                    </div>
-                  )}
-                </Cartao>
-                <Cartao>
-                  <p style={titulo2}>📅 Esta semana ({semana?.semana.rotulo ?? ""})</p>
-                  {semana &&
-                    NOMES_NUMEROS.map(([k, nome]) => (
-                      <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: CORES.textoSecundario, padding: "3px 0", borderBottom: `1px solid ${CORES.bordaSuave}` }}>
-                        <span>{nome}</span>
-                        <strong style={{ color: CORES.texto }}>{semana.departamento[k]}</strong>
-                      </div>
-                    ))}
-                </Cartao>
-                <Cartao>
-                  <p style={titulo2}>Origem dos candidatos</p>
-                  {painel.porOrigem.length === 0 ? (
-                    <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>Sem candidatos ainda.</p>
-                  ) : (
-                    painel.porOrigem.map((o) => (
-                      <div key={o.nome} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: CORES.textoSecundario, padding: "3px 0" }}>
-                        <span>{o.nome}</span>
-                        <strong style={{ color: CORES.texto }}>{o.total}</strong>
-                      </div>
-                    ))
-                  )}
-                </Cartao>
-              </div>
-            </>
-          )}
+              <b>{o.total}</b>
+            </div>
+          ))}
+          {!p?.porOrigem.length && <span className="mut">Sem candidatos ainda.</span>}
+        </div>
+      </>
+    );
+  };
 
-          {/* ---------------- Funil ---------------- */}
-          {aba === "funil" && opcoes && (
-            <>
-              {filtroBarra}
-              <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 10 }}>
-                {opcoes.etapas.map((e) => {
-                  const daEtapa = filtrados.filter((c) => c.etapa === e.valor);
-                  return (
-                    <div
-                      key={e.valor}
-                      onDragOver={(ev) => {
-                        ev.preventDefault();
-                        setArrastandoSobre(e.valor);
-                      }}
-                      onDragLeave={() => setArrastandoSobre(null)}
-                      onDrop={(ev) => {
-                        ev.preventDefault();
-                        setArrastandoSobre(null);
-                        const id = ev.dataTransfer.getData("text/plain");
-                        if (id) mover(id, e.valor);
-                      }}
-                      style={{
-                        flex: "1 0 190px",
-                        background: arrastandoSobre === e.valor ? "rgba(96,165,250,0.08)" : "rgba(255,255,255,0.02)",
-                        border: `1px solid ${arrastandoSobre === e.valor ? "rgba(96,165,250,0.5)" : CORES.borda}`,
-                        borderTop: `3px solid ${COR_ETAPA[e.valor]}`,
-                        borderRadius: 12,
-                        padding: 10,
-                        minHeight: 300,
-                      }}
-                    >
-                      <p style={{ fontSize: 13, fontWeight: 700, color: CORES.texto, margin: "0 0 8px", fontFamily: FONTES.corpo }}>
-                        {e.rotulo} <span style={{ color: CORES.textoMuted, fontWeight: 400 }}>({daEtapa.length})</span>
-                      </p>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                        {daEtapa.map((c) => (
-                          <CartaoCandidato key={c.id} c={c} aoAbrir={() => setAberto(c.id)} arrastavel />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "6px 0 0" }}>
-                Arraste o cartão para mudar de etapa (no celular, abra o candidato e toque na etapa). Em vermelho: parado há {opcoes.diasParado} dias ou mais.
-              </p>
-            </>
-          )}
-
-          {/* ---------------- Candidatos ---------------- */}
-          {aba === "candidatos" && opcoes && (
-            <>
-              {filtroBarra}
-              <Cartao estilo={{ padding: 0, overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, color: CORES.texto, fontFamily: FONTES.corpo }}>
-                  <thead>
-                    <tr style={{ color: CORES.textoMuted, textAlign: "left", fontSize: 12 }}>
-                      <th style={{ padding: "10px 12px" }}>Candidato</th>
-                      <th style={{ padding: "10px 12px" }}>Vaga</th>
-                      <th style={{ padding: "10px 12px" }}>Etapa</th>
-                      <th style={{ padding: "10px 12px" }}>Contato</th>
-                      <th style={{ padding: "10px 12px" }}>Avaliação</th>
-                      <th style={{ padding: "10px 12px" }}>Última atualização</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtrados.map((c) => (
-                      <tr key={c.id} onClick={() => setAberto(c.id)} style={{ borderTop: `1px solid ${CORES.borda}`, cursor: "pointer", background: c.parado ? CORES.vermelhoSuave : "transparent" }}>
-                        <td style={{ padding: "10px 12px" }}>
-                          <strong>{c.nome}</strong>
-                          <div style={{ fontSize: 11, color: CORES.textoMuted }}>{c.telefone || c.email}</div>
-                        </td>
-                        <td style={{ padding: "10px 12px", fontSize: 12, color: CORES.textoSecundario }}>{c.vaga ? rotuloVaga(c.vaga) : "—"}</td>
-                        <td style={{ padding: "10px 12px" }}>
-                          <Chip cor={COR_ETAPA[c.etapa]}>{opcoes.etapas.find((e) => e.valor === c.etapa)?.rotulo}</Chip>
-                        </td>
-                        <td style={{ padding: "10px 12px" }}>
-                          <Chip cor={COR_CONTATO[c.statusContato]}>{NOME_CONTATO_CURTO[c.statusContato]}</Chip>
-                        </td>
-                        <td style={{ padding: "10px 12px" }}>
-                          <Estrelas valor={c.avaliacao} />
-                        </td>
-                        <td style={{ padding: "10px 12px", fontSize: 12, color: c.parado ? CORES.vermelho : CORES.textoSecundario }}>
-                          {c.diasSemAtualizar === 0 ? "hoje" : `há ${c.diasSemAtualizar} dia${c.diasSemAtualizar === 1 ? "" : "s"}`}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {filtrados.length === 0 && <p style={{ fontSize: 13, color: CORES.textoMuted, padding: 14, margin: 0 }}>Nenhum candidato encontrado.</p>}
-              </Cartao>
-            </>
-          )}
-
-          {/* ---------------- Vagas ---------------- */}
-          {aba === "vagas" && opcoes && (
-            <>
-              <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, color: CORES.textoSecundario, marginBottom: 12, fontFamily: FONTES.corpo }}>
-                <input type="checkbox" checked={incluirEncerradas} onChange={(e) => setIncluirEncerradas(e.target.checked)} />
-                incluir vagas encerradas
-              </label>
-              {vagas.length === 0 && <p style={{ fontSize: 13, color: CORES.textoMuted }}>Nenhuma vaga. As vagas são abertas na Gestão de vagas e entram aqui depois da aprovação.</p>}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 12 }}>
-                {vagas.map((v) => (
-                  <Cartao key={v.id}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                      <p style={{ fontSize: 14, fontWeight: 700, color: CORES.texto, margin: 0 }}>
-                        #{v.numero} · {v.funcao}
-                      </p>
-                      <span style={{ fontSize: 11, color: CORES.textoSecundario }}>{v.status.replace(/_/g, " ").toLowerCase()}</span>
-                    </div>
-                    <p style={{ fontSize: 12, color: CORES.textoSecundario, margin: "4px 0 8px" }}>
-                      {v.postoNome} · {v.escala} · {v.horario}
-                      <br />
-                      Pedida por {v.solicitanteNome}
-                      {v.rhResponsavelNome ? ` · RH: ${v.rhResponsavelNome}` : ""}
-                    </p>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
-                      {opcoes.etapas.map((e) => (
-                        <Chip key={e.valor} cor={COR_ETAPA[e.valor]}>
-                          {e.rotulo}: {v.porEtapa[e.valor] ?? 0}
-                        </Chip>
-                      ))}
-                    </div>
-                    <p style={{ fontSize: 12, color: v.parados ? CORES.vermelho : CORES.textoMuted, margin: "0 0 8px" }}>
-                      {v.candidatos} candidato{v.candidatos === 1 ? "" : "s"}
-                      {v.parados ? ` · ${v.parados} parado${v.parados === 1 ? "" : "s"}` : ""}
-                    </p>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFiltroVaga(v.id);
-                          setAba("funil");
-                        }}
-                        style={{ ...estiloBotaoSecundario, height: 32, padding: "0 12px", fontSize: 12 }}
-                      >
-                        Ver no funil
-                      </button>
-                      <a href={`#/rh/vagas?id=${v.id}`} style={{ fontSize: 12, color: "#60a5fa", alignSelf: "center" }}>
-                        Gestão de vagas
-                      </a>
-                    </div>
-                  </Cartao>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* ---------------- Números da semana ---------------- */}
-          {aba === "semana" && semana && (
-            <>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
-                <button type="button" onClick={() => setDataSemana(somar(dataSemana, -7))} style={{ ...estiloBotaoSecundario, height: 36, width: 36 }}>
-                  ‹
-                </button>
-                <strong style={{ color: CORES.texto, fontSize: 14, fontFamily: FONTES.corpo }}>Semana {semana.semana.rotulo}</strong>
-                <button type="button" onClick={() => setDataSemana(somar(dataSemana, 7))} disabled={semana.semana.atual} style={{ ...estiloBotaoSecundario, height: 36, width: 36, opacity: semana.semana.atual ? 0.4 : 1 }}>
-                  ›
-                </button>
-                {!semana.semana.atual && (
-                  <button type="button" onClick={() => setDataSemana(hojeBrasilia())} style={{ background: "none", border: "none", color: "#60a5fa", cursor: "pointer" }}>
-                    semana atual
-                  </button>
-                )}
-                <span style={{ fontSize: 11, color: CORES.textoMuted }}>segunda a domingo · atualiza a cada 10 segundos</span>
-              </div>
-              <Cartao estilo={{ padding: 0, overflowX: "auto", marginBottom: 16 }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, color: CORES.texto, fontFamily: FONTES.corpo }}>
-                  <thead>
-                    <tr style={{ color: CORES.textoMuted, fontSize: 12 }}>
-                      <th style={{ padding: "10px 12px", textAlign: "left" }}>Indicador</th>
-                      <th style={{ padding: "10px 12px" }}>Departamento</th>
-                      {semana.colaboradores.map((c) => (
-                        <th key={c.id} style={{ padding: "10px 12px" }}>
-                          {c.nome.split(" ").slice(0, 2).join(" ")}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {NOMES_NUMEROS.map(([k, nome]) => (
-                      <tr key={k} style={{ borderTop: `1px solid ${CORES.borda}` }}>
-                        <td style={{ padding: "8px 12px", color: CORES.textoSecundario }}>{nome}</td>
-                        <td style={{ padding: "8px 12px", textAlign: "center", fontWeight: 800 }}>{semana.departamento[k]}</td>
-                        {semana.colaboradores.map((c) => (
-                          <td key={c.id} style={{ padding: "8px 12px", textAlign: "center" }}>
-                            {c.numeros[k]}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Cartao>
-              <p style={titulo2}>Últimas 6 semanas (departamento)</p>
-              <Cartao estilo={{ padding: 0, overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, color: CORES.texto, fontFamily: FONTES.corpo }}>
-                  <thead>
-                    <tr style={{ color: CORES.textoMuted }}>
-                      <th style={{ padding: "8px 10px", textAlign: "left" }}>Semana</th>
-                      {NOMES_NUMEROS.map(([k, nome]) => (
-                        <th key={k} style={{ padding: "8px 10px" }}>
-                          {nome}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {semana.historico.map((h) => (
-                      <tr key={h.inicio} style={{ borderTop: `1px solid ${CORES.borda}` }}>
-                        <td style={{ padding: "8px 10px", whiteSpace: "nowrap", color: CORES.textoSecundario }}>{h.rotulo}</td>
-                        {NOMES_NUMEROS.map(([k]) => (
-                          <td key={k} style={{ padding: "8px 10px", textAlign: "center" }}>
-                            {h.numeros[k]}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Cartao>
-              <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "8px 0 0" }}>
-                Cada número é contado pelo histórico: quem fez a ação (triagem, contato, mudança de etapa) e quando.
-              </p>
-            </>
-          )}
-
-          {/* ---------------- Modelos de mensagem ---------------- */}
-          {aba === "mensagens" && <Modelos />}
+  const telaNumeros = () => (
+    <>
+      <div className="top">
+        <div>
+          <h1>Números da semana</h1>
+          <span className="mut">
+            Semana de {semana?.semana.rotulo ?? "—"} · atualizado às {atualizado.toLocaleTimeString("pt-BR")}
+          </span>
+        </div>
+        <div className="bar">
+          <button className="btn" onClick={() => setWo(wo + 1)} aria-label="Semana anterior">
+            ‹
+          </button>
+          <button className="btn" onClick={() => setWo(0)}>
+            Esta semana
+          </button>
+          <button className="btn" disabled={!wo} onClick={() => setWo(wo - 1)} aria-label="Próxima semana">
+            ›
+          </button>
         </div>
       </div>
-
-      {novo && opcoes && (
-        <NovoCandidato
-          opcoes={opcoes}
-          vagas={vagasAtivas}
-          vagaInicial={filtroVaga && vagasAtivas.some((v) => v.id === filtroVaga) ? filtroVaga : ""}
-          aoFechar={() => setNovo(false)}
-          aoCriar={(c) => {
-            setNovo(false);
-            aoMudar();
-            setAberto(c.id);
-          }}
-        />
-      )}
-      {aberto && opcoes && <Ficha id={aberto} opcoes={opcoes} aoFechar={() => setAberto(null)} aoMudar={aoMudar} />}
-    </div>
+      <div className="note">Os números se atualizam sozinhos a cada movimento no funil e mudança de status de contato. A semana vai de segunda a domingo; cada colaborador conta o que ele mesmo fez.</div>
+      <div className="panel scroll">{tabSem()}</div>
+      <div className="panel scroll">
+        <h2>Últimas 6 semanas (departamento)</h2>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Semana</th>
+              <th>Triados</th>
+              <th>Contatos</th>
+              <th>Entrevistas</th>
+              <th>Propostas</th>
+              <th>Contratados</th>
+              <th>Recusas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {semana?.historico.map((h, i) => (
+              <tr key={h.inicio} className="c" onClick={() => setWo(wo + i)}>
+                <td>
+                  <b>{h.rotulo}</b>
+                  {wo + i === 0 ? " (atual)" : ""}
+                </td>
+                <td>{h.numeros.triados}</td>
+                <td>{h.numeros.contatos}</td>
+                <td>{h.numeros.entrevistas}</td>
+                <td>{h.numeros.propostas}</td>
+                <td>{h.numeros.contratados}</td>
+                <td>{h.numeros.recusas}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
-}
 
-function somar(data: string, dias: number) {
-  const d = new Date(`${data}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
+  const fazerAgenda = async (e: ItemAgenda) => {
+    try {
+      await apiRecrutamento(`/agenda/${e.id}`, json("PATCH", { concluido: !e.concluido }));
+      carregarAgenda();
+      carregarEventos();
+      carregarResumo();
+    } catch (x: any) {
+      setErro(x.message);
+    }
+  };
+  const [apagar, setApagar] = useState<string | null>(null);
+  const delAgenda = async (e: ItemAgenda) => {
+    if (apagar !== e.id) return setApagar(e.id);
+    setApagar(null);
+    try {
+      await apiRecrutamento(`/agenda/${e.id}`, { method: "DELETE" });
+      carregarAgenda();
+      carregarEventos();
+      carregarResumo();
+    } catch (x: any) {
+      setErro(x.message);
+    }
+  };
+  const permissao = "Notification" in window ? Notification.permission : "denied";
+  const [, refazer] = useState(0);
 
-// ============================================================ Modelos de mensagem
-function Modelos() {
-  const [modelos, setModelos] = useState<Modelo[]>([]);
-  const [emailDp, setEmailDp] = useState("");
-  const [emailSalvo, setEmailSalvo] = useState("");
-  const [rascunho, setRascunho] = useState<Record<string, { assunto: string; corpo: string }>>({});
-  const [msg, setMsg] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const telaAgenda = () => {
+    const l = agenda.filter((e) => !fa || e.responsavelId === fa).sort((a, b) => a.hora.localeCompare(b.hora));
+    return (
+      <>
+        <div className="top">
+          <h1>Agenda</h1>
+          <div className="bar">
+            <button className="btn" onClick={() => setAd(somarDias(ad, -1))} aria-label="Dia anterior">
+              ‹
+            </button>
+            <button className="btn" onClick={() => setAd(hojeBrasilia())}>
+              Hoje
+            </button>
+            <button className="btn" onClick={() => setAd(somarDias(ad, 1))} aria-label="Próximo dia">
+              ›
+            </button>
+            <button className="btn p" onClick={() => setNovoE("COMPROMISSO")}>
+              + Novo compromisso
+            </button>
+          </div>
+        </div>
+        <div className="bar" style={{ marginBottom: 16 }} role="tablist">
+          {[{ id: "", nome: "Todos" }, ...membros].map((m) => (
+            <button key={m.id} className={`btn ${fa === m.id ? "p" : ""}`} role="tab" aria-selected={fa === m.id} onClick={() => setFa(m.id)}>
+              {m.nome}
+            </button>
+          ))}
+        </div>
+        <div className="note">
+          Você recebe um aviso 5 minutos antes de cada compromisso: no celular (com os avisos do Uzellar ligados) e nesta tela, enquanto ela estiver aberta.{" "}
+          {permissao === "default" ? (
+            <button
+              className="btn"
+              onClick={() => {
+                try {
+                  Notification.requestPermission().then(() => refazer((n) => n + 1));
+                } catch {
+                  /* sem permissão */
+                }
+              }}
+            >
+              Ativar notificações do navegador
+            </button>
+          ) : permissao === "granted" ? (
+            "Notificações do navegador ativadas."
+          ) : (
+            ""
+          )}
+        </div>
+        <div className="panel">
+          <h2 style={{ textTransform: "capitalize" }}>{rotuloDia(ad)}</h2>
+          {l.length ? (
+            l.map((e) => (
+              <div key={e.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--ln)", flexWrap: "wrap" }}>
+                <b style={{ minWidth: 52, fontSize: 16 }}>{e.hora}</b>
+                <div style={{ flex: 1, minWidth: 160, ...(e.concluido ? { textDecoration: "line-through", color: "var(--mut)" } : {}) }}>
+                  {e.titulo}
+                  {e.candidatoNome && (
+                    <button className="lnk" style={{ display: "inline", color: "var(--ac)", marginLeft: 8 }} onClick={() => setFicha(e.candidaturaId!)}>
+                      abrir ficha
+                    </button>
+                  )}
+                </div>
+                {!fa && e.responsavelNome && <span className="pill">{e.responsavelNome}</span>}
+                <button className="btn" onClick={() => fazerAgenda(e)}>
+                  {e.concluido ? "Reabrir" : "Concluir"}
+                </button>
+                <button className="btn" onClick={() => delAgenda(e)} aria-label="Excluir">
+                  {apagar === e.id ? "Confirmar" : "✕"}
+                </button>
+              </div>
+            ))
+          ) : (
+            <span className="mut">Sem compromissos neste dia. Use “Novo compromisso” para adicionar.</span>
+          )}
+        </div>
+      </>
+    );
+  };
 
-  useEffect(() => {
-    apiRecrutamento<Modelo[]>("/modelos").then(setModelos).catch((e) => setErro(e.message));
-    apiRecrutamento<{ emailDp: string }>("/config")
-      .then((c) => {
-        setEmailDp(c.emailDp);
-        setEmailSalvo(c.emailDp);
-      })
-      .catch(() => undefined);
-  }, []);
+  const telaRh = () => {
+    const hj = hojeBrasilia();
+    const L = eventos.filter((e) => !fc || e.categoria === fc).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+    return (
+      <>
+        <div className="top">
+          <div>
+            <h1>Eventos de RH</h1>
+            <span className="mut">Aniversariantes, integrações, café da tarde e outras ações com o time.</span>
+          </div>
+          <button className="btn p" onClick={() => setNovoE("EVENTO")}>
+            + Novo evento
+          </button>
+        </div>
+        <div className="bar" style={{ marginBottom: 16 }}>
+          {[["", "Todos"] as [string, string], ...CATEGORIAS].map(([v, n]) => (
+            <button key={v} className={`btn ${fc === v ? "p" : ""}`} onClick={() => setFc(v)}>
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="panel scroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Hora</th>
+                <th>Evento</th>
+                <th>Tipo</th>
+                <th>Local</th>
+                <th>Responsável</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {L.length ? (
+                L.map((e) => (
+                  <tr key={e.id} style={e.data < hj || e.concluido ? { color: "var(--mut)" } : undefined}>
+                    <td>
+                      <b>{dm(e.data)}</b>
+                    </td>
+                    <td>{e.hora}</td>
+                    <td>
+                      {e.titulo}
+                      {e.concluido ? " · realizado" : ""}
+                    </td>
+                    <td>
+                      <span className="pill">{e.categoriaNome}</span>
+                    </td>
+                    <td>{e.local || "—"}</td>
+                    <td>{e.responsavelNome || "—"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <button className="btn" onClick={() => fazerAgenda(e)}>
+                        {e.concluido ? "Reabrir" : "Concluir"}
+                      </button>{" "}
+                      <button className="btn" onClick={() => delAgenda(e)} aria-label="Excluir">
+                        {apagar === e.id ? "Confirmar" : "✕"}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="mut">
+                    Nenhum evento deste tipo. Use “Novo evento” para criar.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
 
+  const telaFunil = () => (
+    <>
+      <div className="top">
+        <h1>Funil de seleção</h1>
+        {tools()}
+      </div>
+      <div className="note">Arraste o candidato para a próxima etapa. O histórico é registrado automaticamente.</div>
+      <div className="board">
+        {ETAPAS.map((e) => {
+          const l = filt.filter((c) => c.etapa === e);
+          return (
+            <div
+              key={e}
+              className={`col ${over === e ? "over" : ""}`}
+              onDragOver={(ev) => {
+                ev.preventDefault();
+                setOver(e);
+              }}
+              onDragLeave={() => setOver(null)}
+              onDrop={(ev) => {
+                ev.preventDefault();
+                setOver(null);
+                mover(ev.dataTransfer.getData("text/plain"), e);
+              }}
+            >
+              <h3>
+                {nomeEtapa(e)}
+                <span>{l.length}</span>
+              </h3>
+              {l.map((c) => (
+                <div key={c.id} className="card" draggable onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)} onClick={() => setFicha(c.id)}>
+                  <b>{c.nome}</b>
+                  <small>{c.vaga?.funcao ?? "—"}</small>
+                  <br />
+                  {c.etapa !== "CONTRATADO" && c.parado ? (
+                    <span className="tag w">Parado {ago(c.diasSemAtualizar)}</span>
+                  ) : c.etapa === "CONTRATADO" ? (
+                    <span className="tag o">Contratado</span>
+                  ) : (
+                    <span className="tag">{ago(c.diasSemAtualizar)}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  const telaVagas = () => {
+    const m = met(fr);
+    const L = vagas.filter((v) => !fr || v.rhResponsavelId === fr);
+    return (
+      <>
+        <div className="top">
+          <h1>Vagas</h1>
+          <div className="bar" style={{ alignItems: "center" }}>
+            <label className="mut" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+              <input type="checkbox" style={{ width: "auto" }} checked={encerradas} onChange={(e) => setEncerradas(e.target.checked)} />
+              incluir encerradas
+            </label>
+            <button className="btn" onClick={() => navigate("/rh/vagas")}>
+              Gestão de vagas
+            </button>
+            <button className="btn p" onClick={() => setNovaV(true)}>
+              + Nova vaga
+            </button>
+          </div>
+        </div>
+        <div className="bar" style={{ marginBottom: 16 }} role="tablist">
+          {[{ id: "", nome: "Todas as vagas" }, ...membros].map((x) => (
+            <button key={x.id} className={`btn ${fr === x.id ? "p" : ""}`} role="tab" aria-selected={fr === x.id} onClick={() => setFr(x.id)}>
+              {x.nome}
+            </button>
+          ))}
+        </div>
+        <div className="stats">
+          <div className="st">
+            <b>{m.vs}</b>
+            <span>vagas sob responsabilidade</span>
+          </div>
+          <div className="st">
+            <b>{m.cs}</b>
+            <span>candidatos no total</span>
+          </div>
+          <div className="st">
+            <b>{m.h}</b>
+            <span>contratações</span>
+          </div>
+          <div className="st">
+            <b>{m.pre}%</b>
+            <span>das posições preenchidas</span>
+          </div>
+          <div className="st">
+            <b>{m.tm ?? "—"}</b>
+            <span>dias, em média, para contratar</span>
+          </div>
+          <div className={`st ${m.par ? "al" : ""}`}>
+            <b>{m.par}</b>
+            <span>candidatos parados há 5+ dias</span>
+          </div>
+        </div>
+        <div className="panel scroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Vaga</th>
+                <th>Responsável</th>
+                <th>Tomador</th>
+                <th>Área</th>
+                <th>Gestor</th>
+                <th>Candidatos</th>
+                <th>Posições</th>
+              </tr>
+            </thead>
+            <tbody>
+              {L.length ? (
+                L.map((v) => (
+                  <tr
+                    key={v.id}
+                    className="c"
+                    onClick={() => {
+                      setVd(v.id);
+                      go("vaga");
+                    }}
+                  >
+                    <td>
+                      <b>{v.funcao}</b>
+                      <br />
+                      <small className="mut">
+                        #{v.numero}
+                        {ATIVAS.includes(v.status) ? "" : " · encerrada"}
+                      </small>
+                    </td>
+                    <td>
+                      <select style={{ minWidth: 140 }} aria-label="Responsável" value={v.rhResponsavelId ?? ""} onClick={(e) => e.stopPropagation()} onChange={(e) => setResp(v.id, e.target.value)}>
+                        <option value="">{v.rhResponsavelId ? "—" : v.rhResponsavelNome ? `${v.rhResponsavelNome} (escolher)` : "—"}</option>
+                        {membros.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>{v.postoNome || "—"}</td>
+                    <td>{v.area || "—"}</td>
+                    <td>{v.gestor || v.solicitanteNome || "—"}</td>
+                    <td>{v.candidatos}</td>
+                    <td>{v.posicoes || 1}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="mut">
+                    {fr ? "Nenhuma vaga com este colaborador. Use “Nova vaga” ou troque o responsável de uma vaga existente." : "Nenhuma vaga em andamento."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="panel scroll">
+          <h2>Rendimento por colaborador</h2>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Colaborador</th>
+                <th>Vagas</th>
+                <th>Candidatos</th>
+                <th>Contratações</th>
+                <th>Conversão</th>
+                <th>Tempo médio</th>
+                <th>Parados 5+ dias</th>
+              </tr>
+            </thead>
+            <tbody>
+              {membros.map((x) => {
+                const r = met(x.id);
+                return (
+                  <tr key={x.id} className="c" style={fr === x.id ? { background: "var(--acs)" } : undefined} onClick={() => setFr(x.id)}>
+                    <td>
+                      <b>{x.nome}</b>
+                    </td>
+                    <td>{r.vs}</td>
+                    <td>{r.cs}</td>
+                    <td>{r.h}</td>
+                    <td>{r.conv}%</td>
+                    <td>{r.tm == null ? "—" : `${r.tm} dias`}</td>
+                    <td>{r.par ? <span className="tag w">{r.par}</span> : 0}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="mut" style={{ fontSize: 12, margin: "10px 0 0" }}>
+            Conversão = contratações ÷ candidatos das vagas do colaborador. Os números se atualizam sozinhos conforme o funil é movimentado.
+          </p>
+        </div>
+      </>
+    );
+  };
+
+  const oiBox = (v: VagaRecrutamento) => {
+    const achado = acharCombinado(ordens, v.postoNome, v.funcao);
+    const k = (t: string) => (
+      <>
+        <small className="mut">{t}</small>
+        <br />
+      </>
+    );
+    return (
+      <div className="panel">
+        <h2>Combinado com o tomador</h2>
+        {achado ? (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 12 }}>
+              <div>
+                {k("Salário")}
+                <b>{achado.posto.salario || "—"}</b>
+              </div>
+              <div>
+                {k("Escala / horário")}
+                <b>{achado.posto.escala || "—"}</b>
+              </div>
+              <div>
+                {k("Benefícios")}
+                <b>{achado.posto.beneficios || "—"}</b>
+              </div>
+            </div>
+            <p style={{ margin: "12px 0 0" }}>
+              <button className="btn" onClick={() => setOrdemVer(achado.ordem.id)}>
+                Abrir ordem de implantação
+              </button>{" "}
+              {achado.ordem.pdf && (
+                <button className="btn p" onClick={() => baixarPdf(achado.ordem)}>
+                  Baixar PDF
+                </button>
+              )}
+            </p>
+          </>
+        ) : (
+          <>
+            <span className="mut">Nenhuma ordem de implantação cadastrada para este condomínio e cargo.</span>{" "}
+            <button className="btn" onClick={() => setOrdemForm("nova")}>
+              Cadastrar ordem
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const telaVaga = () => {
+    const v = vagas.find((x) => x.id === vd);
+    if (!v) return telaVagas();
+    const L = cands.filter((c) => c.vagaId === v.id);
+    return (
+      <>
+        <div className="top">
+          <div>
+            <button className="btn" onClick={() => go("vagas")}>
+              ‹ Voltar às vagas
+            </button>
+            <h1 style={{ marginTop: 12 }}>{v.funcao}</h1>
+            <span className="mut">
+              {v.postoNome || "—"} · {v.area || "—"} · Gestor: {v.gestor || v.solicitanteNome || "—"} · {v.local || v.postoNome || "—"} · Responsável: {v.rhResponsavelNome || "—"} · {v.posicoes || 1} posição(ões) · #{v.numero}
+            </span>
+          </div>
+          <div className="bar">
+            <button
+              className="btn"
+              onClick={() => {
+                setFv(v.id);
+                go("funil");
+              }}
+            >
+              Ver no funil
+            </button>
+            <button className="btn" onClick={() => navigate(`/rh/vagas?id=${v.id}`)}>
+              Gestão de vagas
+            </button>
+            <button className="btn p" disabled={!ATIVAS.includes(v.status)} onClick={() => setNovoC(true)}>
+              + Candidato
+            </button>
+          </div>
+        </div>
+        <div className="stats">
+          {opcoes?.statusContato.map((s) =>
+            v.porStatusContato?.[s.valor] ? (
+              <div key={s.valor} className="st">
+                <b style={{ color: CORES_CONTATO[s.valor] }}>{v.porStatusContato[s.valor]}</b>
+                <span>{s.rotulo}</span>
+              </div>
+            ) : null,
+          )}
+        </div>
+        {oiBox(v)}
+        <div className="panel scroll">
+          <h2>Candidatos triados ({L.length})</h2>
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Candidato</th>
+                <th>Status de contato</th>
+                <th>Etapa no funil</th>
+                <th>Origem</th>
+                <th>Última atualização</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {L.length ? (
+                L.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <b>{c.nome}</b>
+                      <br />
+                      <small className="mut">{c.telefone}</small>
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`Status de contato de ${c.nome}`}
+                        style={{ minWidth: 170, fontWeight: 700, color: CORES_CONTATO[c.statusContato] }}
+                        value={c.statusContato}
+                        onChange={(e) => setStatus(c.id, e.target.value as StatusContato)}
+                      >
+                        {opcoes?.statusContato.map((s) => (
+                          <option key={s.valor} value={s.valor}>
+                            {s.rotulo}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <span className="pill">{nomeEtapa(c.etapa)}</span>
+                    </td>
+                    <td>{c.origem || "—"}</td>
+                    <td>{ago(c.diasSemAtualizar)}</td>
+                    <td>
+                      <button className="btn" onClick={() => setFicha(c.id)}>
+                        Abrir ficha
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="mut">
+                    Nenhum candidato triado para esta vaga ainda. Use “+ Candidato”.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
+
+  const telaOrdens = () => {
+    const t = semAcento(qo);
+    const L = ordens.filter((o) => !t || semAcento(o.tomador).includes(t));
+    return (
+      <>
+        <div className="top">
+          <div>
+            <h1>Ordens de implantação</h1>
+            <span className="mut">Tudo o que foi combinado com cada condomínio: salário, escala, benefícios e regras do posto.</span>
+          </div>
+          <div className="bar">
+            <input placeholder="Buscar condomínio" value={qo} onChange={(e) => setQo(e.target.value)} aria-label="Buscar" />
+            <button className="btn p" onClick={() => setOrdemForm("nova")}>
+              + Subir ordem
+            </button>
+          </div>
+        </div>
+        <div className="panel scroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Condomínio (tomador)</th>
+                <th>Status</th>
+                <th>Início</th>
+                <th>Postos</th>
+                <th>Contato</th>
+                <th>PDF</th>
+              </tr>
+            </thead>
+            <tbody>
+              {L.length ? (
+                L.map((o) => (
+                  <tr key={o.id} className="c" onClick={() => setOrdemVer(o.id)}>
+                    <td>
+                      <b>{o.tomador}</b>
+                      <br />
+                      <small className="mut">{o.endereco}</small>
+                    </td>
+                    <td>
+                      <span className="pill">{o.status}</span>
+                    </td>
+                    <td>{o.inicio ? dmy(o.inicio) : "—"}</td>
+                    <td>
+                      {o.postos.map((p, i) => (
+                        <div key={i}>
+                          {p.quantidade}× {p.cargo}
+                        </div>
+                      ))}
+                    </td>
+                    <td>
+                      {o.contato || "—"}
+                      <br />
+                      <small className="mut">{o.telefone}</small>
+                    </td>
+                    <td>
+                      {o.pdf ? (
+                        <button
+                          className="btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            baixarPdf(o);
+                          }}
+                        >
+                          Baixar
+                        </button>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="mut">
+                    Nenhuma ordem encontrada.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
+
+  const telaCands = () => (
+    <>
+      <div className="top">
+        <h1>Candidatos</h1>
+        {tools()}
+      </div>
+      <label className="mut" style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, marginBottom: 10 }}>
+        <input type="checkbox" style={{ width: "auto" }} checked={encerradas} onChange={(e) => setEncerradas(e.target.checked)} />
+        incluir vagas encerradas
+      </label>
+      <div className="panel scroll">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Vaga</th>
+              <th>Etapa</th>
+              <th>Origem</th>
+              <th>Avaliação</th>
+              <th>Última atualização</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filt.length ? (
+              filt.map((c) => (
+                <tr key={c.id} className="c" onClick={() => setFicha(c.id)}>
+                  <td>
+                    <b>{c.nome}</b>
+                  </td>
+                  <td>{c.vaga ? rotuloVaga(c.vaga) : "—"}</td>
+                  <td>
+                    <span className="pill">{nomeEtapa(c.etapa)}</span>
+                  </td>
+                  <td>{c.origem || "—"}</td>
+                  <td style={{ color: "var(--wn)" }}>{estrelas(c.avaliacao)}</td>
+                  <td>{ago(c.diasSemAtualizar)}</td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={6} className="mut">
+                  Nenhum candidato.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+
+  // ---- Modelos de e-mail (+ equipe) ----
+  const [rasc, setRasc] = useState<Record<string, { assunto: string; corpo: string }>>({});
+  const [msgModelos, setMsgModelos] = useState<string | null>(null);
+  const salvarModelo = async (k: string) => {
+    const r = rasc[k];
+    if (!r) return;
+    try {
+      setModelos(await apiRecrutamento<Modelo[]>(`/modelos/${k}`, json("PUT", r)));
+      setRasc((x) => {
+        const n = { ...x };
+        delete n[k];
+        return n;
+      });
+      setMsgModelos("Modelo salvo.");
+    } catch (e: any) {
+      setMsgModelos(e.message);
+    }
+  };
+  const restaurar = async (k: string) => {
+    try {
+      setModelos(await apiRecrutamento<Modelo[]>(`/modelos/${k}`, { method: "DELETE" }));
+      setRasc((x) => {
+        const n = { ...x };
+        delete n[k];
+        return n;
+      });
+      setMsgModelos("Modelo padrão restaurado.");
+    } catch (e: any) {
+      setMsgModelos(e.message);
+    }
+  };
   const salvarEmail = async () => {
-    setErro(null);
     try {
-      const c = await apiRecrutamento<{ emailDp: string }>("/config", json("PUT", { emailDp }));
-      setEmailDp(c.emailDp);
-      setEmailSalvo(c.emailDp);
-      setMsg("E-mail do DP salvo.");
+      const r = await apiRecrutamento<{ emailDp: string }>("/config", json("PUT", { emailDp }));
+      setEmailDp(r.emailDp);
+      setMsgModelos("E-mail do DP salvo.");
     } catch (e: any) {
-      setErro(e.message);
+      setMsgModelos(e.message);
+    }
+  };
+  const alternarMembro = async (id: string) => {
+    if (!equipe) return;
+    const atual = equipe.membros.map((m) => m.id);
+    const nova = atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id];
+    try {
+      setEquipe(await apiRecrutamento<Equipe>("/equipe", json("PUT", { usuarios: nova })));
+      carregarSemana();
+    } catch (e: any) {
+      setMsgModelos(e.message);
     }
   };
 
-  const salvar = async (chave: string) => {
-    setErro(null);
-    try {
-      setModelos(await apiRecrutamento<Modelo[]>(`/modelos/${chave}`, json("PUT", rascunho[chave])));
-      setRascunho(({ [chave]: _, ...resto }) => resto);
-      setMsg("Modelo salvo.");
-    } catch (e: any) {
-      setErro(e.message);
-    }
-  };
-
-  const restaurar = async (chave: string) => {
-    setErro(null);
-    try {
-      setModelos(await apiRecrutamento<Modelo[]>(`/modelos/${chave}`, { method: "DELETE" }));
-      setRascunho(({ [chave]: _, ...resto }) => resto);
-      setMsg("Texto padrão restaurado.");
-    } catch (e: any) {
-      setErro(e.message);
-    }
-  };
-
-  return (
-    <div>
-      <Cartao estilo={{ marginBottom: 14 }}>
-        <p style={titulo2}>E-mail do Departamento Pessoal (DP)</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input style={{ ...campo, flex: "1 1 260px", width: "auto" }} value={emailDp} onChange={(e) => setEmailDp(e.target.value)} placeholder="dp@grupoulrik.com.br" inputMode="email" />
-          <button type="button" onClick={salvarEmail} disabled={!emailDp.trim() || emailDp === emailSalvo} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 18px", opacity: !emailDp.trim() || emailDp === emailSalvo ? 0.5 : 1 }}>
+  const telaModelos = () => (
+    <>
+      <div className="top">
+        <div>
+          <h1>Modelos de e-mail</h1>
+          <span className="mut">Mensagens padrão para o Departamento Pessoal e para os candidatos. Edite aqui e todos passam a usar o mesmo texto.</span>
+        </div>
+      </div>
+      <div className="note">Os campos entre chaves são preenchidos sozinhos com os dados do candidato e da vaga: {"{nome} {cargo} {tomador} {local} {gestor} {inicio} {salario} {escala} {telefone} {email} {pendencias} {responsavel}"}</div>
+      {msgModelos && <div className="note">{msgModelos}</div>}
+      <div className="panel">
+        <h2>E-mail do Departamento Pessoal</h2>
+        <div className="bar">
+          <input style={{ flex: 1 }} value={emailDp} onChange={(e) => setEmailDp(e.target.value)} aria-label="E-mail do DP" />
+          <button className="btn p" onClick={salvarEmail}>
             Salvar
           </button>
         </div>
-      </Cartao>
-      {msg && <p style={{ fontSize: 13, color: "#22c55e", margin: "0 0 10px" }}>{msg}</p>}
-      {erro && <p style={ESTILO_ERRO}>{erro}</p>}
-      <p style={{ fontSize: 12, color: CORES.textoSecundario, margin: "0 0 10px" }}>
-        Campos preenchidos sozinhos: {"{nome} {cargo} {tomador} {local} {gestor} {inicio} {salario} {escala} {telefone} {email} {pendencias} {responsavel}"}
-      </p>
-      {modelos.map((m) => {
-        const r = rascunho[m.chave] ?? { assunto: m.assunto, corpo: m.corpo };
-        const mudou = !!rascunho[m.chave];
+      </div>
+      {modelos.map((t) => {
+        const r = rasc[t.chave] ?? { assunto: t.assunto, corpo: t.corpo };
         return (
-          <Cartao key={m.chave} estilo={{ marginBottom: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-              <p style={{ ...titulo2, margin: 0 }}>
-                {m.nome} <span style={{ fontWeight: 400, color: CORES.textoMuted }}>· para {m.destinatario === "DP" ? "o DP" : "o candidato"}</span>
-              </p>
-              {m.personalizado && (
-                <span style={{ fontSize: 11, color: CORES.textoMuted }}>
-                  editado{m.atualizadoPorNome ? ` por ${m.atualizadoPorNome}` : ""}
-                  {m.atualizadoEm ? ` em ${dataHoraBr(m.atualizadoEm)}` : ""}
-                </span>
-              )}
-            </div>
-            <label style={rotulo}>Assunto</label>
-            <input style={{ ...campo, marginBottom: 8 }} value={r.assunto} maxLength={200} onChange={(e) => setRascunho({ ...rascunho, [m.chave]: { ...r, assunto: e.target.value } })} />
-            <label style={rotulo}>Texto</label>
-            <textarea style={{ ...areaTexto, height: 220 }} value={r.corpo} maxLength={5000} onChange={(e) => setRascunho({ ...rascunho, [m.chave]: { ...r, corpo: e.target.value } })} />
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
-              {m.personalizado && (
-                <button type="button" onClick={() => restaurar(m.chave)} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 14px" }}>
-                  Restaurar padrão
+          <div key={t.chave} className="panel">
+            <h2>{NOME_MODELO[t.chave] ?? t.nome}</h2>
+            <div className="fl">
+              <label>
+                Assunto
+                <input value={r.assunto} onChange={(e) => setRasc({ ...rasc, [t.chave]: { ...r, assunto: e.target.value } })} />
+              </label>
+              <label>
+                Mensagem
+                <textarea rows={14} value={r.corpo} onChange={(e) => setRasc({ ...rasc, [t.chave]: { ...r, corpo: e.target.value } })} />
+              </label>
+              <div className="bar">
+                {rasc[t.chave] && (
+                  <button className="btn p" onClick={() => salvarModelo(t.chave)}>
+                    Salvar modelo
+                  </button>
+                )}
+                <button className="btn" onClick={() => restaurar(t.chave)}>
+                  Restaurar modelo padrão
                 </button>
-              )}
-              <button type="button" disabled={!mudou} onClick={() => salvar(m.chave)} style={{ ...estiloBotaoPrimario, height: 34, padding: "0 16px", opacity: mudou ? 1 : 0.5 }}>
-                Salvar modelo
-              </button>
+              </div>
             </div>
-          </Cartao>
+          </div>
         );
       })}
-    </div>
+      {ehAdminMaster() && equipe && (
+        <div className="panel">
+          <h2>Equipe do recrutamento</h2>
+          <p className="mut" style={{ margin: "0 0 10px", fontSize: 13 }}>
+            Quem aparece como colaborador responsável (vagas, agenda) e nas colunas dos números da semana. Só o Administrador Master muda.
+          </p>
+          {equipe.possiveis.map((p) => (
+            <label key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0", cursor: "pointer" }}>
+              <input type="checkbox" style={{ width: "auto" }} checked={equipe.membros.some((m) => m.id === p.id)} onChange={() => alternarMembro(p.id)} />
+              {p.nome} <small className="mut">({p.perfil === "RH" ? "RH" : "Administrador Master"})</small>
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  const TELAS: Record<Vista, () => ReactNode> = {
+    painel: telaPainel,
+    numeros: telaNumeros,
+    agenda: telaAgenda,
+    rh: telaRh,
+    funil: telaFunil,
+    vagas: telaVagas,
+    vaga: telaVaga,
+    ordens: telaOrdens,
+    cands: telaCands,
+    modelos: telaModelos,
+  };
+  const itens: [Vista, string, ReactNode?][] = [
+    ["painel", "Painel"],
+    ["numeros", "Números da semana"],
+    ["agenda", "Agenda", resumo?.pendentesHoje || ""],
+    ["rh", "Eventos de RH", resumo?.proximosEventos.length || ""],
+    ["funil", "Funil"],
+    ["vagas", "Vagas", vagasAtivas.length],
+    ["ordens", "Ordens de implantação", ordens.length],
+    ["cands", "Candidatos", cands.length],
+    ["modelos", "Modelos de e-mail"],
+  ];
+  const ordemAberta = ordens.find((o) => o.id === ordemVer) ?? null;
+  const tomadores = [...new Set([...vagas.map((v) => v.postoNome).filter(Boolean), ...ordens.map((o) => o.tomador)])];
+
+  return (
+    <TemaCtx.Provider value={tema}>
+      <div className="ut app" data-theme={tema}>
+        <aside>
+          <div className="logo">
+            <img src={logoTalentos} alt="Grupo Ulrik Segurança & Serviços" />
+          </div>
+          <div className="sub">Talentos · Recrutamento e Seleção</div>
+          <nav>
+            {itens.map(([v, n, b]) => (
+              <button key={v} className={view === v || (v === "vagas" && view === "vaga") ? "on" : ""} onClick={() => go(v)}>
+                {n}
+                <small>{b ?? ""}</small>
+              </button>
+            ))}
+          </nav>
+          <div className="me">
+            <div className="usr">
+              <div className="av" aria-hidden="true">
+                {iniciais(nomeLogado)}
+              </div>
+              <div>
+                <small>
+                  <span className="on-dot" />
+                  Conectado(a) como
+                </small>
+                <b>{nomeLogado}</b>
+                <small>{perfil === "RH" ? "Recursos Humanos · R&S" : "Administrador Master"}</small>
+              </div>
+            </div>
+            <button className="lnk" onClick={() => setTema(getTema() === "claro" ? "escuro" : "claro")}>
+              {tema === "light" ? "🌙 Tema escuro" : "☀️ Tema claro"}
+            </button>
+            <button className="lnk" onClick={() => navigate("/inicio")}>
+              ‹ Voltar ao Uzellar
+            </button>
+          </div>
+        </aside>
+        <main>
+          {erro && (
+            <div className="note w" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+              <span>{erro}</span>
+              <button className="lnk" style={{ color: "var(--wn)" }} onClick={() => setErro(null)}>
+                ✕
+              </button>
+            </div>
+          )}
+          {!opcoes ? <p className="mut">Carregando...</p> : TELAS[view]()}
+        </main>
+      </div>
+
+      {createPortal(
+        <div className="ut toasts" data-theme={tema} aria-live="polite">
+          {toasts.map((t) => (
+            <div key={t.id} className="toast" role="alert">
+              <div>
+                <b>{t.titulo}</b>
+                <br />
+                {t.texto}
+              </div>
+              <button className="btn" aria-label="Fechar aviso" onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}>
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
+
+      {ficha && opcoes && <Ficha id={ficha} opcoes={opcoes} equipe={equipe} aoFechar={() => setFicha(null)} aoMudar={aoMudar} />}
+      {novoC && opcoes && (
+        <NovoCandidato
+          vagas={vagasAtivas}
+          opcoes={opcoes}
+          vagaInicial={view === "vaga" ? vd : fv}
+          aoFechar={() => setNovoC(false)}
+          aoCriar={(id) => {
+            setNovoC(false);
+            aoMudar();
+            setFicha(id);
+          }}
+        />
+      )}
+      {novaV && (
+        <NovaVaga
+          equipe={equipe}
+          responsavel={fr}
+          aoFechar={() => setNovaV(false)}
+          aoCriar={() => {
+            setNovaV(false);
+            carregarTudo();
+          }}
+        />
+      )}
+      {novoE && (
+        <AgendaForm
+          tipo={novoE}
+          equipe={equipe}
+          inicial={{ data: novoE === "COMPROMISSO" ? ad : undefined, responsavelId: novoE === "COMPROMISSO" ? fa : undefined, categoria: (fc || undefined) as CategoriaEvento | undefined }}
+          aoFechar={() => setNovoE(null)}
+          aoSalvar={(data) => {
+            if (novoE === "COMPROMISSO") setAd(data);
+            setNovoE(null);
+            carregarAgenda();
+            carregarEventos();
+            carregarResumo();
+          }}
+        />
+      )}
+      {ordemAberta && !ordemForm && (
+        <OrdemVer
+          o={ordemAberta}
+          vagas={vagas}
+          aoFechar={() => setOrdemVer(null)}
+          aoEditar={() => setOrdemForm(ordemAberta)}
+          aoExcluir={async () => {
+            try {
+              await apiRecrutamento(`/ordens/${ordemAberta.id}`, { method: "DELETE" });
+              setOrdemVer(null);
+              carregarOrdens();
+            } catch (e: any) {
+              setErro(e.message);
+            }
+          }}
+        />
+      )}
+      {ordemForm && (
+        <OrdemForm
+          ordem={ordemForm === "nova" ? null : ordemForm}
+          tomadores={tomadores}
+          aoFechar={() => setOrdemForm(null)}
+          aoSalvar={(id) => {
+            setOrdemForm(null);
+            setOrdemVer(id);
+            carregarOrdens();
+          }}
+        />
+      )}
+    </TemaCtx.Provider>
   );
 }
+
