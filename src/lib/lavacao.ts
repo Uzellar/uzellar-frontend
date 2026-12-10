@@ -12,7 +12,8 @@ export interface Programacao {
   id: string;
   condominioId: string;
   condominioNome: string;
-  data: string; // AAAA-MM-DD
+  data: string; // AAAA-MM-DD (primeiro dia)
+  dataFim: string; // último dia (igual a "data" quando é um dia só)
   quantidadeFuncionarios: number;
   maquinarios: string[];
   locais: string[];
@@ -102,6 +103,30 @@ export function dataBr(aaaaMmDd: string) {
 
 export function diaSemana(aaaaMmDd: string) {
   return DIAS_CURTOS[new Date(`${aaaaMmDd}T12:00:00Z`).getUTCDay()];
+}
+
+// Período (12/2026): "10/03/2026" ou "10/03/2026 até 12/03/2026".
+export function periodoBr(p: { data: string; dataFim?: string | null }, curto = false) {
+  const fmt = (d: string) => (curto ? dataBr(d).slice(0, 5) : dataBr(d));
+  const fim = p.dataFim && p.dataFim > p.data ? p.dataFim : null;
+  return fim ? `${fmt(p.data)} até ${fmt(fim)}` : fmt(p.data);
+}
+
+export function diaSemanaPeriodo(p: { data: string; dataFim?: string | null }) {
+  const fim = p.dataFim && p.dataFim > p.data ? p.dataFim : null;
+  return fim ? `${diaSemana(p.data)} a ${diaSemana(fim)}` : diaSemana(p.data);
+}
+
+// Todos os dias do período (para o calendário).
+export function diasDoPeriodo(p: { data: string; dataFim?: string | null }) {
+  const fim = p.dataFim && p.dataFim > p.data ? p.dataFim : p.data;
+  const dias: string[] = [];
+  for (let t = Date.parse(`${p.data}T12:00:00Z`); dias.length < 62; t += 864e5) {
+    const d = new Date(t).toISOString().slice(0, 10);
+    if (d > fim) break;
+    dias.push(d);
+  }
+  return dias;
 }
 
 export function hojeBrasilia() {
