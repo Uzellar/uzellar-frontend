@@ -40,6 +40,11 @@ export default function Login() {
       setToken(dados.token);
       setPerfil(dados.usuario?.perfil ?? "");
       setSetor(dados.usuario?.setor ?? "");
+      try {
+        localStorage.setItem("uzellar_nome", dados.usuario?.nome ?? "");
+      } catch {
+        /* sem armazenamento */
+      }
       // Cliente da Ulrik: só o Portal do Cliente (12/2026).
       if (dados.usuario?.perfil === "CLIENTE") {
         navigate("/portal");
