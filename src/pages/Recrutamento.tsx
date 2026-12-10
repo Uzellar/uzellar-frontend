@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "./Recrutamento.css";
 import logoTalentos from "../assets/ulrik-talentos-logo.jpg";
-import { ehAdminMaster, getPerfil } from "../lib/api";
+import { getPerfil } from "../lib/api";
 import { apiRh, dataHoraBr, hojeBrasilia, json } from "../lib/rh";
 import { aplicarTema, getTema, setTema } from "../lib/tema";
 import { FRASES, FRASES_DIA_SEMANA } from "../lib/talentosFrases";
@@ -402,8 +402,7 @@ function Ficha({
           ))}
         </div>
 
-        {ehAdminMaster() &&
-          (confirmarExcluir ? (
+        {confirmarExcluir ? (
             <div className="note w" style={{ marginTop: 14 }}>
               Excluir {c.nome} desta vaga? O histórico desta candidatura é apagado e não dá para desfazer. A pessoa continua no banco de talentos.
               <div className="bar" style={{ marginTop: 8 }}>
@@ -419,7 +418,7 @@ function Ficha({
             <button className="lnk" style={{ color: "var(--rd)", marginTop: 14 }} onClick={() => setConfirmarExcluir(true)}>
               Excluir candidato desta vaga
             </button>
-          ))}
+          )}
       </div>
 
       {msg && (
@@ -2420,6 +2419,15 @@ export default function Recrutamento() {
       setMsgModelos(e.message);
     }
   };
+  const alternarAdmin = async (id: string) => {
+    if (!equipe) return;
+    const admins = equipe.admins.includes(id) ? equipe.admins.filter((x) => x !== id) : [...equipe.admins, id];
+    try {
+      setEquipe(await apiRecrutamento<Equipe>("/equipe", json("PUT", { usuarios: equipe.membros.map((m) => m.id), admins })));
+    } catch (e: any) {
+      setMsgModelos(e.message);
+    }
+  };
 
   const telaModelos = () => (
     <>
@@ -2468,18 +2476,47 @@ export default function Recrutamento() {
           </div>
         );
       })}
-      {ehAdminMaster() && equipe && (
+      {equipe?.souAdmin && (
         <div className="panel">
           <h2>Equipe do recrutamento</h2>
           <p className="mut" style={{ margin: "0 0 10px", fontSize: 13 }}>
-            Quem aparece como colaborador responsável (vagas, agenda) e nas colunas dos números da semana. Só o Administrador Master muda.
+            Quem aparece como colaborador responsável (vagas, agenda) e nas colunas dos números da semana.
+            {equipe.souMaster ? " “Administrador do Portal de RH” dá à pessoa do RH o mesmo poder do Administrador Master dentro do Portal de RH (aprovar vagas, abrir vagas e montar a equipe)." : ""}
           </p>
-          {equipe.possiveis.map((p) => (
-            <label key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0", cursor: "pointer" }}>
-              <input type="checkbox" style={{ width: "auto" }} checked={equipe.membros.some((m) => m.id === p.id)} onChange={() => alternarMembro(p.id)} />
-              {p.nome} <small className="mut">({p.perfil === "RH" ? "RH" : "Administrador Master"})</small>
-            </label>
-          ))}
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Pessoa</th>
+                <th>Na equipe</th>
+                <th>Administrador do Portal de RH</th>
+              </tr>
+            </thead>
+            <tbody>
+              {equipe.possiveis.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <b>{p.nome}</b> <small className="mut">({p.perfil === "RH" ? "RH" : "Administrador Master"})</small>
+                  </td>
+                  <td>
+                    <input type="checkbox" checked={equipe.membros.some((m) => m.id === p.id)} onChange={() => alternarMembro(p.id)} aria-label={`${p.nome} na equipe`} />
+                  </td>
+                  <td>
+                    {p.perfil === "RH" ? (
+                      <input
+                        type="checkbox"
+                        checked={equipe.admins.includes(p.id)}
+                        disabled={!equipe.souMaster}
+                        onChange={() => alternarAdmin(p.id)}
+                        aria-label={`${p.nome} administrador do Portal de RH`}
+                      />
+                    ) : (
+                      <span className="mut">sempre</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </>
@@ -2538,7 +2575,7 @@ export default function Recrutamento() {
                   Conectado(a) como
                 </small>
                 <b>{nomeLogado}</b>
-                <small>{perfil === "RH" ? "Recursos Humanos · R&S" : "Administrador Master"}</small>
+                <small>{perfil === "RH" ? (equipe?.souAdmin ? "RH · Administrador(a) do portal" : "Recursos Humanos · R&S") : "Administrador Master"}</small>
               </div>
             </div>
             <button className="lnk" onClick={() => setTema(getTema() === "claro" ? "escuro" : "claro")}>
