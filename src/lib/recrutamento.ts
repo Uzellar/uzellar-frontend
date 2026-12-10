@@ -188,6 +188,10 @@ export interface Equipe {
   membros: Pessoa[];
   possiveis: (Pessoa & { perfil: string })[];
   escolhida: boolean;
+  // Administradores do Portal de RH (perfil RH) e quem está logado.
+  admins: string[];
+  souAdmin: boolean;
+  souMaster: boolean;
 }
 
 export type CategoriaEvento = "ANIVERSARIANTES" | "INTEGRACAO" | "CAFE" | "TREINAMENTO" | "OUTROS";
