@@ -51,6 +51,8 @@ export interface AcessoRh {
   rh: boolean;
   podeAbrir: boolean;
   veTudo: boolean;
+  // Administrador Master ou Administrador do Portal de RH (ex.: Adriane).
+  master?: boolean;
 }
 
 export interface ColaboradorPosto {
