@@ -14,6 +14,9 @@ import {
   NOME_SITUACAO,
   apiLavacao,
   dataBr,
+  diaSemanaPeriodo,
+  diasDoPeriodo,
+  periodoBr,
   diaSemana,
   hojeBrasilia,
   json,
@@ -205,6 +208,8 @@ function JanelaProgramacao({
 }) {
   const [condominioId, setCondominioId] = useState(inicial?.condominioId ?? condominioInicial ?? "");
   const [data, setData] = useState(inicial?.data ?? dataInicial ?? "");
+  // Período: "até" opcional (vazio = só um dia).
+  const [dataFim, setDataFim] = useState(inicial && inicial.dataFim > inicial.data ? inicial.dataFim : "");
   const [funcionarios, setFuncionarios] = useState(inicial ? String(inicial.quantidadeFuncionarios) : "");
   const [locais, setLocais] = useState<string[]>(inicial?.locais ?? []);
   const [maquinarios, setMaquinarios] = useState<string[]>(inicial?.maquinarios ?? []);
@@ -217,6 +222,7 @@ function JanelaProgramacao({
   const faltando = [
     !condominioId && "condomínio",
     !data && "data",
+    !!dataFim && !!data && dataFim < data && "data final (não pode ser antes do início)",
     !(Number.isInteger(qtd) && qtd >= 1) && "quantidade de funcionários",
     locais.length === 0 && "o que será lavado",
   ].filter(Boolean) as string[];
@@ -231,6 +237,7 @@ function JanelaProgramacao({
     const corpo = {
       condominioId,
       data,
+      dataFim: dataFim && dataFim !== data ? dataFim : "",
       quantidadeFuncionarios: qtd,
       locais,
       maquinarios,
@@ -259,8 +266,13 @@ function JanelaProgramacao({
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
           <label>
-            <span style={rotulo}>Data da lavação *</span>
+            <span style={rotulo}>Data da lavação (de) *</span>
             <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={campo} />
+          </label>
+          <label>
+            <span style={rotulo}>Até (opcional)</span>
+            <input type="date" value={dataFim} min={data || undefined} onChange={(e) => setDataFim(e.target.value)} style={campo} />
+            <span style={{ fontSize: 11, color: CORES.textoMuted }}>Deixe vazio se a lavação for de um dia só.</span>
           </label>
           <label>
             <span style={rotulo}>Quantidade de funcionários *</span>
@@ -374,7 +386,7 @@ function JanelaDetalhe({ id, aoFechar, aoEditar, aoMudar }: { id: string; aoFech
             <SeloSituacao situacao={dados.situacao} />
           </div>
           <p style={{ margin: "0 0 12px", fontSize: 13, color: CORES.textoSecundario }}>
-            {diaSemana(dados.data)}, {dataBr(dados.data)}
+            {dados.dataFim > dados.data ? `De ${diaSemana(dados.data)}, ${dataBr(dados.data)} até ${diaSemana(dados.dataFim)}, ${dataBr(dados.dataFim)}` : `${diaSemana(dados.data)}, ${dataBr(dados.data)}`}
           </p>
           {linha("Funcionários", dados.quantidadeFuncionarios)}
           {linha("O que será lavado", dados.locais.join(", "))}
@@ -439,7 +451,7 @@ function CalendarioMensal({
   const diasNoMes = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
   const vazios = primeiro.getUTCDay();
   const porDia = new Map<string, Programacao[]>();
-  for (const p of programacoes) porDia.set(p.data, [...(porDia.get(p.data) ?? []), p]);
+  for (const p of programacoes) for (const d of diasDoPeriodo(p)) porDia.set(d, [...(porDia.get(d) ?? []), p]);
   const celulas: (string | null)[] = [...Array(vazios).fill(null), ...Array.from({ length: diasNoMes }, (_, i) => `${ano}-${String(mes + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`)];
   while (celulas.length % 7) celulas.push(null);
 
@@ -481,7 +493,7 @@ function CalendarioMensal({
                         e.stopPropagation();
                         aoAbrir(p);
                       }}
-                      title={`${p.condominioNome} — ${p.locais.join(", ")} (${NOME_SITUACAO[p.situacao]})`}
+                      title={`${p.condominioNome} — ${periodoBr(p)} — ${p.locais.join(", ")} (${NOME_SITUACAO[p.situacao]})`}
                       style={{
                         textAlign: "left",
                         fontSize: 10.5,
@@ -515,7 +527,7 @@ function CalendarioMensal({
 function CalendarioAnual({ ano, programacoes, aoAbrirMes }: { ano: number; programacoes: Programacao[]; aoAbrirMes: (mes: number) => void }) {
   const hoje = hojeBrasilia();
   const porDia = new Map<string, Programacao[]>();
-  for (const p of programacoes) porDia.set(p.data, [...(porDia.get(p.data) ?? []), p]);
+  for (const p of programacoes) for (const d of diasDoPeriodo(p)) porDia.set(d, [...(porDia.get(d) ?? []), p]);
   // Cor do dia: a situação "mais urgente" entre as programações do dia.
   const ordem: SituacaoLavacao[] = ["PENDENTE", "PROGRAMADA", "REALIZADA", "CANCELADA"];
   return (
@@ -861,7 +873,8 @@ export default function Lavacao() {
                           >
                             <td style={{ padding: "10px 8px", whiteSpace: "nowrap" }}>
                               <strong>{dataBr(p.data)}</strong>
-                              <div style={{ fontSize: 11, color: CORES.textoMuted }}>{diaSemana(p.data)}</div>
+                              {p.dataFim > p.data && <div style={{ fontWeight: 700 }}>até {dataBr(p.dataFim)}</div>}
+                              <div style={{ fontSize: 11, color: CORES.textoMuted }}>{diaSemanaPeriodo(p)}</div>
                             </td>
                             <td style={{ padding: "10px 8px" }}>{p.condominioNome}</td>
                             <td style={{ padding: "10px 8px", textAlign: "center", fontWeight: 700 }}>{p.quantidadeFuncionarios}</td>
@@ -901,7 +914,7 @@ export default function Lavacao() {
                           onClick={() => setDetalheId(p.id)}
                           style={{ textAlign: "left", display: "flex", gap: 10, alignItems: "center", padding: "8px 10px", borderRadius: 10, cursor: "pointer", background: COR_SITUACAO.PENDENTE.fundo, border: `1px solid ${COR_SITUACAO.PENDENTE.borda}`, color: CORES.texto, fontFamily: FONTES.corpo, fontSize: 13 }}
                         >
-                          <strong style={{ whiteSpace: "nowrap" }}>{dataBr(p.data)}</strong>
+                          <strong style={{ whiteSpace: "nowrap" }}>{periodoBr(p)}</strong>
                           <span style={{ flex: 1 }}>{p.condominioNome}</span>
                           <span style={{ color: CORES.textoSecundario, fontSize: 12 }}>{p.locais.join(", ")}</span>
                         </button>
@@ -918,9 +931,9 @@ export default function Lavacao() {
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         {dashboard.proximas.map((p) => (
                           <div key={p.id} onClick={() => setDetalheId(p.id)} style={{ display: "flex", gap: 10, cursor: "pointer", borderTop: `1px solid ${CORES.borda}`, paddingTop: 8, fontSize: 13 }}>
-                            <div style={{ width: 70, flexShrink: 0 }}>
-                              <strong style={{ color: COR_SITUACAO.PROGRAMADA.cor }}>{dataBr(p.data).slice(0, 5)}</strong>
-                              <div style={{ fontSize: 11, color: CORES.textoMuted }}>{diaSemana(p.data)}</div>
+                            <div style={{ width: p.dataFim > p.data ? 96 : 70, flexShrink: 0 }}>
+                              <strong style={{ color: COR_SITUACAO.PROGRAMADA.cor }}>{periodoBr(p, true)}</strong>
+                              <div style={{ fontSize: 11, color: CORES.textoMuted }}>{diaSemanaPeriodo(p)}</div>
                             </div>
                             <div style={{ minWidth: 0 }}>
                               <div style={{ color: CORES.texto, fontWeight: 600 }}>{p.condominioNome}</div>
