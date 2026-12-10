@@ -34,11 +34,20 @@ export interface VagaRecrutamento {
   tipo: string;
   solicitanteNome: string;
   rhResponsavelNome: string | null;
+  rhResponsavelId: string | null;
+  area: string | null;
+  gestor: string | null;
+  local: string | null;
+  posicoes: number;
+  abertaPeloRh: boolean;
   contratadoNome: string | null;
   criadoEm: string;
   candidatos: number;
   porEtapa: Record<Etapa, number>;
+  porStatusContato: Record<StatusContato, number>;
   parados: number;
+  contratados: number;
+  diasContratacao: number[];
 }
 
 export interface CandidatoLista {
@@ -63,6 +72,7 @@ export interface CandidatoLista {
 
 export interface CandidatoDetalhe extends CandidatoLista {
   telefoneDigitos: string;
+  combinado: { ordemId: string; tomador: string; salario: string; escala: string; beneficios: string } | null;
   admissao: { inicio: string; salario: string; escala: string };
   checklist: { chave: string; nome: string; feito: boolean }[];
   vagaDetalhe: {
@@ -116,6 +126,8 @@ export interface Modelo {
 }
 
 export interface MensagemPronta {
+  faltando: string[];
+  admissao: { inicio: string; salario: string; escala: string };
   para: string;
   assunto: string;
   corpo: string;
@@ -164,3 +176,100 @@ export const COR_CONTATO: Record<StatusContato, string> = {
 };
 
 export const apiRecrutamento = <T,>(caminho: string, opcoes: RequestInit = {}) => apiRh<T>(`/recrutamento${caminho}`, opcoes);
+
+// ---- Ulrik Talentos completo (12/2026) ----
+
+export interface Pessoa {
+  id: string;
+  nome: string;
+}
+
+export interface Equipe {
+  membros: Pessoa[];
+  possiveis: (Pessoa & { perfil: string })[];
+  escolhida: boolean;
+}
+
+export type CategoriaEvento = "ANIVERSARIANTES" | "INTEGRACAO" | "CAFE" | "TREINAMENTO" | "OUTROS";
+export const CATEGORIAS: [CategoriaEvento, string][] = [
+  ["ANIVERSARIANTES", "Aniversariantes"],
+  ["INTEGRACAO", "Integração"],
+  ["CAFE", "Café da tarde"],
+  ["TREINAMENTO", "Treinamento"],
+  ["OUTROS", "Outros"],
+];
+
+export interface ItemAgenda {
+  id: string;
+  tipo: "COMPROMISSO" | "EVENTO";
+  categoria: CategoriaEvento | null;
+  categoriaNome: string | null;
+  titulo: string;
+  data: string;
+  hora: string;
+  local: string | null;
+  responsavelId: string | null;
+  responsavelNome: string | null;
+  candidaturaId: string | null;
+  candidatoNome: string | null;
+  concluido: boolean;
+  criadoPorNome: string | null;
+}
+
+export interface ResumoAgenda {
+  hoje: string;
+  agendaHoje: ItemAgenda[];
+  pendentesHoje: number;
+  proximosEventos: ItemAgenda[];
+}
+
+export interface PostoOrdem {
+  cargo: string;
+  quantidade: number;
+  salario: string;
+  escala: string;
+  beneficios: string;
+}
+
+export interface OrdemImplantacao {
+  id: string;
+  tomador: string;
+  endereco: string;
+  contato: string;
+  telefone: string;
+  inicio: string;
+  status: string;
+  uniforme: string;
+  observacao: string;
+  postos: PostoOrdem[];
+  pdf: { nome: string; tamanho: number } | null;
+  atualizadoPorNome: string | null;
+  atualizadoEm: string;
+}
+
+// Mesmo critério do servidor para achar o combinado com o tomador.
+export function normalizarTexto(texto?: string | null) {
+  return (texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\b(condominio|cond|residencial|edificio|ed)\b\.?/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function mesmoTomador(a?: string | null, b?: string | null) {
+  const x = normalizarTexto(a);
+  const y = normalizarTexto(b);
+  if (!x || !y) return false;
+  return x === y || x.includes(y) || y.includes(x);
+}
+
+export function acharCombinado(ordens: OrdemImplantacao[], tomador: string, cargo: string) {
+  for (const o of ordens) {
+    if (!mesmoTomador(o.tomador, tomador)) continue;
+    const p = o.postos.find((x) => normalizarTexto(x.cargo) === normalizarTexto(cargo));
+    if (p) return { ordem: o, posto: p };
+  }
+  return null;
+}
