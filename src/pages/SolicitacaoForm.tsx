@@ -38,6 +38,8 @@ export default function SolicitacaoForm() {
   const [apartamento, setApartamento] = useState("");
   const [telefoneMorador, setTelefoneMorador] = useState("");
   const [localId, setLocalId] = useState<string>("");
+  const [buscaLocal, setBuscaLocal] = useState("");
+  const [listaLocaisAberta, setListaLocaisAberta] = useState(false);
   const [tipo, setTipo] = useState<TipoServico | null>(null);
   const [descricao, setDescricao] = useState("");
   const [foto, setFoto] = useState<File | null>(null);
@@ -122,6 +124,11 @@ export default function SolicitacaoForm() {
     setFoto(arquivo);
     setFotoPreview(arquivo ? URL.createObjectURL(arquivo) : null);
   };
+
+  // Pesquisa do local: ignora acentos e maiúsculas ("salao" acha "Salão de festa").
+  const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const termoLocal = localId ? "" : semAcento(buscaLocal);
+  const locaisFiltrados = (info?.locais ?? []).filter((l) => !termoLocal || semAcento(l.nome).includes(termoLocal));
 
   const podeEnviar =
     nomeMorador.trim().length > 0 &&
@@ -269,18 +276,65 @@ export default function SolicitacaoForm() {
 
         <section>
           <label className="text-sm font-medium text-white block mb-2">Local que precisa de atenção</label>
-          <select
-            value={localId}
-            onChange={(e) => setLocalId(e.target.value)}
-            className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-[#141414] focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50"
-          >
-            <option value="">Selecione...</option>
-            {(info?.locais ?? []).map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nome}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <input
+              type="text"
+              value={buscaLocal}
+              onChange={(e) => {
+                setBuscaLocal(e.target.value);
+                setLocalId("");
+                setListaLocaisAberta(true);
+              }}
+              onFocus={() => setListaLocaisAberta(true)}
+              onBlur={() => setTimeout(() => setListaLocaisAberta(false), 150)}
+              placeholder="Digite para pesquisar ou toque para ver a lista"
+              autoComplete="off"
+              className={`w-full h-10 rounded-lg border px-3 pr-9 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50 ${
+                localId ? "border-emerald-500/50" : "border-white/10"
+              }`}
+            />
+            {buscaLocal && (
+              <button
+                type="button"
+                aria-label="Limpar local"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setBuscaLocal("");
+                  setLocalId("");
+                  setListaLocaisAberta(true);
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-white/50 text-xs flex items-center justify-center"
+              >
+                ✕
+              </button>
+            )}
+            {listaLocaisAberta && (
+              <ul className="absolute z-20 left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-lg border border-white/10 bg-[#141414] shadow-lg">
+                {locaisFiltrados.length === 0 ? (
+                  <li className="px-3 py-2.5 text-sm text-white/40">Nenhum local encontrado</li>
+                ) : (
+                  locaisFiltrados.map((l) => (
+                    <li key={l.id}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setLocalId(l.id);
+                          setBuscaLocal(l.nome);
+                          setListaLocaisAberta(false);
+                        }}
+                        className={`w-full text-left px-3 py-2.5 text-sm border-b border-white/5 last:border-b-0 ${
+                          l.id === localId ? "text-[#FF3B3B] font-medium" : "text-white/80"
+                        }`}
+                      >
+                        {l.nome}
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </div>
         </section>
 
         <section>
