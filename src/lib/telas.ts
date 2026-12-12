@@ -1,3 +1,5 @@
+import type { NomeIcone } from "../components/Icone";
+
 // Guia de navegação (12/2026): ícone e uma frase sobre cada tela do
 // menu, usados na tela inicial de Atalhos.
 
@@ -50,4 +52,72 @@ export const TELAS: Record<string, InfoTela> = {
 
 export function infoTela(rota: string): InfoTela {
   return TELAS[rota] ?? { icone: "▫️", descricao: "" };
+}
+
+// Ícones desenhados de cada tela e de cada grupo do menu (12/2026),
+// no lugar dos emojis acima (que continuam aqui só por compatibilidade).
+
+const SIMBOLOS: Record<string, NomeIcone> = {
+  "/inicio": "inicio",
+  "/confirmacao-posto": "escudo",
+  "/confirmacao-posto/historico": "historico",
+  "/confirmacao-posto/fechamento": "relatorio",
+  "/confirmacao-posto/movimentacoes": "movimentacao",
+  "/equipamentos-posto": "ferramenta",
+  "/localizacao-equipe": "localizacao",
+  "/registrar-visita": "qr",
+  "/visitas-operacionais": "visitas",
+  "/dashboard-supervisao": "grafico",
+  "/relatorio-visitas": "relatorio",
+  "/mapa-ronda": "carro",
+  "/mapas-ronda": "mapa",
+  "/rotas": "rota",
+  "/anotacoes": "nota",
+  "/solicitacoes": "mensagem",
+  "/dashboard-condominios": "grafico",
+  "/relatorios": "relatorio",
+  "/estoque/dashboard": "grafico",
+  "/estoque/requisicoes": "camisa",
+  "/estoque/uniformes": "estoque",
+  "/estoque/entradas": "entrada",
+  "/estoque/saidas": "saida",
+  "/estoque/historico": "historico",
+  "/estoque/relatorios": "relatorio",
+  "/estoque/fornecedores": "fornecedor",
+  "/estoque/contratos": "contrato",
+  "/estoque/kits": "kit",
+  "/condominios": "condominios",
+  "/usuarios": "usuario",
+  "/veiculos": "carro",
+  "/clientes-portal": "cliente",
+  "/portal": "condominios",
+  "/material-apoio": "pasta",
+  "/sugestoes": "ideia",
+  "/lavacao": "lavacao",
+  "/escola": "escola",
+  "/rh/vagas": "maleta",
+  "/rh/recrutamento": "usuario",
+  "/trocar-senha": "chave",
+};
+
+export function simboloTela(rota: string): NomeIcone {
+  return SIMBOLOS[rota] ?? "ponto";
+}
+
+const SIMBOLOS_GRUPO: Record<string, NomeIcone> = {
+  "Postos e equipe": "postos",
+  "Visitas e rondas": "visitas",
+  "Condomínios": "condominios",
+  "Condôminos": "condominios",
+  "Estoque de uniformes": "estoque",
+  "Apoio": "pasta",
+  "Lavação": "lavacao",
+  "Portal de RH": "maleta",
+  "Escola Ulrik": "escola",
+  "Configurações": "configuracoes",
+  "Portal do Cliente": "cliente",
+};
+
+export function simboloGrupo(titulo: string): NomeIcone {
+  return SIMBOLOS_GRUPO[titulo] ?? "pasta";
 }
