@@ -2710,7 +2710,13 @@ interface DiaResposta {
 }
 
 export default function ConfirmacaoPosto() {
-  const [aba, setAbaEstado] = useState<Aba>(lerAba);
+  // Vindo da busca geral (12/2026): #/confirmacao-posto?posto=ID&aba=X abre o posto.
+  const [paramsBusca] = useState(() => new URLSearchParams(window.location.hash.split("?")[1] ?? ""));
+  const [aba, setAbaEstado] = useState<Aba>(() => {
+    const a = paramsBusca.get("aba");
+    return a === "DIURNO" || a === "LIMPEZA" || a === "NOTURNO" ? (a as Aba) : lerAba();
+  });
+  const procurarPosto = useRef<{ id: string; tentativas: number } | null>(paramsBusca.get("posto") ? { id: paramsBusca.get("posto") as string, tentativas: 0 } : null);
   const [data, setData] = useState(hojeBrasilia());
   const [postos, setPostos] = useState<PostoResumo[] | null>(null);
   const [postoId, setPostoId] = useState<string | null>(null);
@@ -2779,6 +2785,25 @@ export default function ConfirmacaoPosto() {
   useEffect(() => {
     if (postoId && postos && !postos.some((p) => p.id === postoId)) setPostoId(null);
   }, [postos, postoId]);
+
+  // Posto pedido pela busca: abre se estiver na aba; senão tenta as outras abas.
+  useEffect(() => {
+    const alvo = procurarPosto.current;
+    if (!alvo || !postos) return;
+    if (postos.some((p) => p.id === alvo.id)) {
+      procurarPosto.current = null;
+      setPostoId(alvo.id);
+      setTimeout(() => document.getElementById(`posto-${alvo.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+      return;
+    }
+    if (alvo.tentativas >= ABAS.length - 1) {
+      procurarPosto.current = null;
+      return;
+    }
+    alvo.tentativas += 1;
+    const i = ABAS.findIndex((x) => x.aba === aba);
+    setAbaEstado(ABAS[(i + 1) % ABAS.length].aba);
+  }, [postos, aba]);
 
   const recarregar = async () => {
     await Promise.all([carregarDia(), carregarPostos()]);

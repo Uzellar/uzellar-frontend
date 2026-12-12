@@ -9,6 +9,8 @@ import { conferirAcessoLavacao, temAcessoLavacao } from "../lib/lavacao";
 import { conferirAcessoRh, temAcessoRh } from "../lib/rh";
 import { linkSuporte } from "../lib/tema";
 import BotaoTema from "./BotaoTema";
+import BuscaGeral from "./BuscaGeral";
+import SinoPendencias, { temPainel } from "./SinoPendencias";
 
 interface Item {
   rota: string;
@@ -289,6 +291,30 @@ export default function NavAdmin() {
 
   const mostraInicio = !ehSupervisorPublico();
 
+  // Busca geral e central de pendências (12/2026). Não aparecem para o
+  // supervisor do setor público (só usa as requisições de uniforme).
+  const rotasMenu = new Set(grupos.flatMap((g) => g.itens.map((i) => i.rota)));
+  const mostraBusca = !ehSupervisorPublico() && !perfilEstaEm("RH", "CLIENTE");
+  const mostraSino = mostraBusca && temPainel(rotasMenu);
+  const [buscando, setBuscando] = useState(false);
+  useEffect(() => {
+    if (!mostraBusca) return;
+    const abrirBusca = () => setBuscando(true);
+    const atalho = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscando(true);
+      }
+    };
+    window.addEventListener("uzellar-abrir-busca", abrirBusca);
+    window.addEventListener("keydown", atalho);
+    return () => {
+      window.removeEventListener("uzellar-abrir-busca", abrirBusca);
+      window.removeEventListener("keydown", atalho);
+    };
+  }, [mostraBusca]);
+  const janelaBusca = buscando ? <BuscaGeral rotas={rotasMenu} onFechar={() => setBuscando(false)} /> : null;
+
   const logo = (
     <div>
       <img className="uz-logo" src={logoUlrik} alt="Ulrik" style={{ height: 30, width: "auto", marginBottom: 10 }} />
@@ -447,14 +473,28 @@ export default function NavAdmin() {
             <img className="uz-logo" src={logoUlrik} alt="Ulrik" style={{ height: 22, width: "auto" }} />
             <span style={{ fontSize: 15, fontWeight: 900, color: CORES.texto, fontFamily: FONTES.titulo }}>Uzellar</span>
           </div>
-          <button
-            onClick={() => setMenuAberto(true)}
-            aria-label="Abrir menu"
-            style={{ width: 44, height: 44, borderRadius: 12, background: SUPERFICIE.cartaoElevado, border: "none", color: CORES.texto, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <Icone nome="menu" tamanho={22} />
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {mostraBusca && (
+              <button
+                type="button"
+                onClick={() => setBuscando(true)}
+                aria-label="Buscar"
+                style={{ width: 44, height: 44, borderRadius: 12, background: SUPERFICIE.cartaoElevado, border: "none", color: CORES.texto, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+              >
+                <Icone nome="busca" tamanho={20} />
+              </button>
+            )}
+            {mostraSino && <SinoPendencias rotas={rotasMenu} tamanho={44} />}
+            <button
+              onClick={() => setMenuAberto(true)}
+              aria-label="Abrir menu"
+              style={{ width: 44, height: 44, borderRadius: 12, background: SUPERFICIE.cartaoElevado, border: "none", color: CORES.texto, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <Icone nome="menu" tamanho={22} />
+            </button>
+          </div>
         </header>
+        {janelaBusca}
 
         {mostraBarraInferior && (
           <nav
@@ -541,6 +581,21 @@ export default function NavAdmin() {
       }}
     >
       <div style={{ padding: "0 8px" }}>{logo}</div>
+      {mostraBusca && (
+        <div style={{ display: "flex", gap: 8, padding: "0 4px" }}>
+          <button
+            type="button"
+            onClick={() => setBuscando(true)}
+            style={{ flex: 1, minWidth: 0, minHeight: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 12px", borderRadius: 12, border: "none", background: SUPERFICIE.cartaoElevado, color: "#A1A1AA", fontSize: 13.5, cursor: "pointer", fontFamily: FONTES.corpo }}
+          >
+            <Icone nome="busca" tamanho={17} />
+            <span style={{ flex: 1, textAlign: "left" }}>Buscar</span>
+            <span style={{ fontSize: 10.5, padding: "2px 6px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.14)" }}>Ctrl K</span>
+          </button>
+          {mostraSino && <SinoPendencias rotas={rotasMenu} />}
+        </div>
+      )}
+      {janelaBusca}
       {navegacao}
     </aside>
   );
