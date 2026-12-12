@@ -46,6 +46,8 @@ import PortalCliente from "./pages/PortalCliente";
 import ClientesPortal from "./pages/ClientesPortal";
 import Recrutamento from "./pages/Recrutamento";
 import RastreioLocalizacao from "./components/RastreioLocalizacao";
+import { TELAS } from "./lib/telas";
+import { registrarRecente } from "./lib/inicio";
 
 // Rotas protegidas (painel administrativo) exigem login — se não
 // houver token salvo, manda de volta para a tela de login.
@@ -139,6 +141,17 @@ const PERFIS_ESTOQUE = ["ADMIN_MASTER", "ESTOQUE"];
 // Requisições: o Supervisor também acessa (só as próprias).
 const PERFIS_REQUISICOES = ["ADMIN_MASTER", "ESTOQUE", "SUPERVISOR"];
 
+// Últimas telas abertas (12/2026): guarda neste aparelho as telas do
+// menu que a pessoa abriu, para a seção "Últimas telas abertas" do Início.
+function RegistroRecentes() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!getToken() || pathname === "/inicio") return;
+    if (TELAS[pathname]) registrarRecente(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <HashRouter>
@@ -146,6 +159,7 @@ export default function App() {
       <RastreioLocalizacao />
       <TravaSetorPublico />
       <TravaCliente />
+      <RegistroRecentes />
       <Routes>
         {/* Pública — sem login, é o que o morador usa */}
         <Route path="/atender/:condominioId" element={<SolicitacaoForm />} />
