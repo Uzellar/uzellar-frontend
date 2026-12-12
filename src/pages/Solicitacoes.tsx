@@ -67,7 +67,10 @@ export default function Solicitacoes() {
       .then((r) => r.json())
       .then((lista) => {
         setCondominios(lista);
-        if (lista.length > 0) setCondominioId(lista[0].id);
+        // Vindo da busca geral (12/2026): #/solicitacoes?condominio=ID já abre nele.
+        const pedido = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("condominio");
+        const inicial = pedido && Array.isArray(lista) && lista.some((c: Condominio) => c.id === pedido) ? pedido : lista.length > 0 ? lista[0].id : null;
+        if (inicial) setCondominioId(inicial);
       });
   }, []);
 

@@ -7,7 +7,8 @@ import Icone from "../components/Icone";
 import { CORES, FONTES, STATUS, SUPERFICIE, corDoTom, estiloBotaoAcao, estiloBotaoNeutro, estiloCartao } from "../theme";
 import { infoTela, simboloTela } from "../lib/telas";
 import { linkSuporte } from "../lib/tema";
-import { carregarPainel, lerRecentes, painelEmCache, quandoFoi, usuarioAtual, type Painel } from "../lib/inicio";
+import { obterPainel, lerRecentes, painelEmCache, quandoFoi, usuarioAtual, ROTAS_PAINEL, type Painel } from "../lib/inicio";
+import { ehSupervisorPublico, perfilEstaEm } from "../lib/api";
 
 // TELA INICIAL (12/2026, modernização). Evolução da tela de Atalhos:
 // saudação, resumo do dia, "Precisa de atenção" (dados reais, só das
@@ -242,17 +243,22 @@ export default function Atalhos() {
 
   const atualizar = useCallback(() => {
     setCarregando(true);
-    carregarPainel(rotasDaPessoa)
+    obterPainel(rotasDaPessoa, true)
       .then(setPainel)
       .finally(() => setCarregando(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveRotas]);
 
-  // Carrega ao abrir (se não houver um resumo recente) e quando o menu muda.
+  // Carrega ao abrir (usa o resumo recente, se houver) e quando o menu muda;
+  // acompanha as atualizações feitas pelo sino de pendências.
   useEffect(() => {
-    if (rotasDaPessoa.size === 0) return;
-    if (painel && painelEmCache()) return;
-    atualizar();
+    const doCache = () => {
+      const c = painelEmCache();
+      if (c) setPainel(c);
+    };
+    window.addEventListener("uzellar-painel", doCache);
+    if (rotasDaPessoa.size > 0) obterPainel(rotasDaPessoa).then(setPainel).catch(() => undefined);
+    return () => window.removeEventListener("uzellar-painel", doCache);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveRotas]);
 
@@ -263,7 +269,8 @@ export default function Atalhos() {
   };
 
   const nome = primeiroNome();
-  const temPainel = ["/confirmacao-posto", "/dashboard-supervisao", "/solicitacoes", "/estoque/uniformes"].some((r) => rotasDaPessoa.has(r));
+  const temPainel = ROTAS_PAINEL.some((r) => rotasDaPessoa.has(r));
+  const mostraBusca = !ehSupervisorPublico() && !perfilEstaEm("RH", "CLIENTE");
 
   return (
     <div style={{ background: CORES.fundo, minHeight: "100vh", display: "flex" }}>
@@ -282,6 +289,17 @@ export default function Atalhos() {
             </div>
             <BotaoTema />
           </div>
+
+          {mostraBusca && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("uzellar-abrir-busca"))}
+              style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 16px", borderRadius: 14, border: "none", background: SUPERFICIE.cartao, color: "#A1A1AA", fontSize: 15, cursor: "pointer", fontFamily: FONTES.corpo, textAlign: "left" }}
+            >
+              <Icone nome="busca" tamanho={19} />
+              <span style={{ flex: 1 }}>Buscar condomínio, posto, colaborador, protocolo…</span>
+            </button>
+          )}
 
           {/* Resumo do dia */}
           {temPainel && painel && painel.indicadores.length > 0 && (
