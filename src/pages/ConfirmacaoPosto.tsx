@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import { normalizarBusca } from "../components/SeletorCondominio";
 import {
   ABAS,
@@ -149,7 +149,7 @@ function AvisoNotificacoes() {
       )}
       {estado === "sem-suporte" && <p className="text-xs text-amber-300 mt-2 mb-0">Este navegador não recebe notificações. Use o Chrome (Android/computador) ou o app instalado no iPhone.</p>}
       {estado === "desativado" && (
-        <button type="button" disabled={ocupado} onClick={ativar} className="h-9 px-4 mt-2 rounded-lg bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-40">
+        <button type="button" disabled={ocupado} onClick={ativar} className="h-11 px-4 mt-2 rounded-lg bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-40">
           {ocupado ? "Ativando..." : "Ativar notificações"}
         </button>
       )}
@@ -535,7 +535,7 @@ function JanelaCobertura({
       <Rotulo>Observação (opcional)</Rotulo>
       <textarea value={obs} onChange={(e) => setObs(e.target.value)} maxLength={500} rows={2} className={`${estiloCampo} h-auto py-2`} />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : status === "FALTA" ? "Registrar falta" : status === "FERIAS" ? "Registrar férias" : semCobertura ? "Registrar vaga em aberto" : "Registrar cobertura"}
       </button>
     </Janela>
@@ -730,7 +730,7 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
       <Rotulo>Observação (opcional)</Rotulo>
       <textarea value={obs} onChange={(e) => setObs(e.target.value)} maxLength={500} rows={2} className={`${estiloCampo} h-auto py-2`} />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Confirmar"}
       </button>
       <button type="button" disabled={salvando} onClick={ficouNaBase} className="w-full h-10 rounded-full mt-2 text-white/70 text-sm border border-white/15">
@@ -842,7 +842,7 @@ function JanelaApoio({ postoId, postoNome, data, aba, onFechar, onSalvo }: { pos
       <Rotulo>Observação (opcional)</Rotulo>
       <textarea value={obs} onChange={(e) => setObs(e.target.value)} maxLength={500} rows={2} className={`${estiloCampo} h-auto py-2`} />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Registrar apoio"}
       </button>
     </Janela>
@@ -1174,7 +1174,7 @@ function JanelaRecolhimento({
       <Rotulo>Motivo (opcional)</Rotulo>
       <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} rows={2} className={`${estiloCampo} h-auto py-2`} />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : demissao ? "Confirmar demissão" : "Confirmar recolhimento"}
       </button>
     </Janela>
@@ -1234,7 +1234,7 @@ function JanelaIniciante({ linha, data, onFechar, onSalvo }: { linha: LinhaColab
       <Rotulo>Começa em</Rotulo>
       <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} className={estiloCampo} style={{ colorScheme: "dark" }} />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Salvar"}
       </button>
     </Janela>
@@ -1376,7 +1376,7 @@ function JanelaCadastro({
           )}
           {linha?.escalaTexto && <p className="text-[11px] text-white/40 mt-3 mb-0">Escala no RH: {linha.escalaTexto}</p>}
           {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-          <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+          <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
             {salvando ? "Salvando..." : linha ? "Salvar alterações" : "Incluir no posto"}
           </button>
           {linha && (
@@ -1626,7 +1626,7 @@ function JanelaRemanejar({
       {destino && vagaId && <p className="text-[11px] text-white/50 mt-2 mb-0">Ocupando a vaga, a pessoa assume a escala e o horário de quem saiu.</p>}
 
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Remanejar"}
       </button>
     </Janela>
@@ -1755,7 +1755,7 @@ function JanelaTroca({
         </>
       )}
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Registrar troca"}
       </button>
     </Janela>
@@ -1925,7 +1925,7 @@ function JanelaMotivo({ linha, onFechar, onConfirmar }: { linha: LinhaColaborado
         placeholder="Ex.: marquei a pessoa errada; o colaborador chegou depois"
       />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" onClick={confirmar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho }}>
+      <button type="button" onClick={confirmar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao }}>
         Continuar
       </button>
     </Janela>
@@ -2011,7 +2011,7 @@ function JanelaNovoPosto({ onFechar, onCriado }: { onFechar: () => void; onCriad
       <Rotulo>Nome do posto</Rotulo>
       <input value={nome} onChange={(e) => setNome(e.target.value)} className={estiloCampo} maxLength={120} placeholder="Ex.: Zingaro" />
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Criando..." : "Criar posto"}
       </button>
     </Janela>
@@ -2211,7 +2211,7 @@ function JanelaNovoIniciante({
       {destino && vagaId && <p className="text-[11px] text-white/50 mt-2 mb-0">Ocupando a vaga, o iniciante assume a escala e o horário de quem saiu.</p>}
 
       {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
-      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+      <button type="button" disabled={salvando} onClick={salvar} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
         {salvando ? "Salvando..." : "Cadastrar iniciante"}
       </button>
     </Janela>
@@ -2233,11 +2233,31 @@ type Acao =
   | { tipo: "troca"; linha: LinhaColaborador }
   | { tipo: "apoio"; posto: { id: string; nome: string } };
 
+// Situação do colaborador no dia (12/2026, modernização): define em qual
+// bloco ele aparece — aguardando confirmação, com ocorrência, confirmado
+// ou de folga pela escala.
+type Situacao = "pendente" | "ocorrencia" | "confirmado" | "folga";
+function situacaoDa(l: LinhaColaborador): Situacao {
+  const st = l.registro?.status;
+  if (st === "CONFIRMADO") return "confirmado";
+  if (st === "FOLGA") return "folga";
+  if (st || l.vaga) return "ocorrencia";
+  if (l.plantao === false) return "folga";
+  return "pendente";
+}
+// Pode entrar na confirmação em lote: pendente de plantão, fora da Reserva
+// Técnica (lá confirmar pergunta para qual posto foi) e ainda no posto.
+function podeLote(l: LinhaColaborador, reserva: boolean) {
+  return !reserva && situacaoDa(l) === "pendente" && l.plantao === true && !l.remanejadoPara;
+}
+
 function CartaoColaborador({
   linha,
   reserva,
   podeMarcar,
   ocupado,
+  selecionado,
+  onSelecionar,
   onMarcar,
   onAcao,
   onDesmarcar,
@@ -2246,15 +2266,32 @@ function CartaoColaborador({
   reserva: boolean;
   podeMarcar: boolean;
   ocupado: boolean;
+  selecionado?: boolean;
+  onSelecionar?: (l: LinhaColaborador) => void;
   onMarcar: (l: LinhaColaborador, s: Status) => void;
   onAcao: (a: Acao) => void;
   onDesmarcar: (l: LinhaColaborador) => void;
 }) {
   const [mostrarMesmoAssim, setMostrarMesmoAssim] = useState(false);
+  const [verSituacoes, setVerSituacoes] = useState(false);
   const reg = linha.registro;
   const cor = corDoStatus(reg?.status);
   const folga = linha.plantao === false && !reg;
   const botoesVisiveis = podeMarcar && !linha.vaga && (!folga || mostrarMesmoAssim);
+  const pendente = !reg && !linha.vaga;
+
+  // Mesma regra de antes para cada situação (janelas e gravação iguais).
+  const escolher = (s: Status) => {
+    const ativo = reg?.status === s;
+    if (s === "FALTA") return onAcao({ tipo: "cobertura", linha, status: "FALTA" });
+    if (s === "FERIAS") return onAcao({ tipo: "cobertura", linha, status: "FERIAS" });
+    // Reserva Técnica: confirmar pergunta para qual posto foi (11/2026).
+    if (s === "CONFIRMADO" && reserva && !ativo) return onAcao({ tipo: "reservaDestino", linha });
+    if (s === "RECOLHIMENTO") return onAcao({ tipo: "recolhimento", linha });
+    if (s === "DEMITIDO") return onAcao({ tipo: "demissao", linha });
+    if (s === "TROCA") return onAcao({ tipo: "troca", linha });
+    if (!ativo) onMarcar(linha, s);
+  };
 
   const botao = (s: Status, rotulo: string, verde: boolean) => {
     const ativo = reg?.status === s;
@@ -2264,21 +2301,12 @@ function CartaoColaborador({
         key={s}
         type="button"
         disabled={ocupado}
-        onClick={() => {
-          if (s === "FALTA") return onAcao({ tipo: "cobertura", linha, status: "FALTA" });
-          if (s === "FERIAS") return onAcao({ tipo: "cobertura", linha, status: "FERIAS" });
-          // Reserva Técnica: confirmar pergunta para qual posto foi (11/2026).
-          if (s === "CONFIRMADO" && reserva && !ativo) return onAcao({ tipo: "reservaDestino", linha });
-          if (s === "RECOLHIMENTO") return onAcao({ tipo: "recolhimento", linha });
-          if (s === "DEMITIDO") return onAcao({ tipo: "demissao", linha });
-          if (s === "TROCA") return onAcao({ tipo: "troca", linha });
-          if (!ativo) onMarcar(linha, s);
-        }}
-        className="h-11 rounded-lg text-xs font-bold"
+        onClick={() => escolher(s)}
+        className="h-11 rounded-lg text-[13px] font-semibold"
         style={{
-          background: c ? c.fundo : "rgba(255,255,255,0.04)",
-          border: `1px solid ${c ? c.borda : "rgba(255,255,255,0.14)"}`,
-          color: c ? c.texto : "rgba(255,255,255,0.75)",
+          background: c ? c.fundo : "rgba(255,255,255,0.05)",
+          border: `1px solid ${c ? c.borda : "rgba(255,255,255,0.12)"}`,
+          color: c ? c.texto : "rgba(255,255,255,0.85)",
           opacity: ocupado ? 0.5 : 1,
         }}
       >
@@ -2287,45 +2315,65 @@ function CartaoColaborador({
     );
   };
 
+  const fundoCartao = cor ? cor.fundo : pendente && !folga ? "rgba(245,158,11,0.06)" : "rgba(255,255,255,0.03)";
+  const bordaCartao = cor ? cor.borda : pendente && !folga ? "rgba(245,158,11,0.35)" : folga ? "rgba(255,255,255,0.06)" : CORES.borda;
+
   return (
     <div
       className="rounded-xl p-3 mb-2"
       style={{
-        background: cor ? cor.fundo : "rgba(255,255,255,0.03)",
-        border: `1px solid ${cor ? cor.borda : folga ? "rgba(255,255,255,0.06)" : CORES.borda}`,
+        background: fundoCartao,
+        border: `1px solid ${selecionado ? STATUS.acaoClaro : bordaCartao}`,
         opacity: folga && !mostrarMesmoAssim ? 0.6 : 1,
       }}
     >
       <div className="flex items-start justify-between gap-2">
-        <div style={{ minWidth: 0 }}>
-          <p className="m-0 text-white font-semibold text-sm break-words">
-            {linha.vaga ? (linha.aguardandoInicio ? "Posto vago" : "Vaga em aberto") : linha.nome}
-          </p>
-          <p className="m-0 text-[11px] text-white/50 mt-0.5">
-            {[linha.horario, rotuloRegra(linha.regraDias), linha.matricula ? `Mat. ${linha.matricula}` : null].filter(Boolean).join(" · ")}
-          </p>
-          {linha.vaga && (
-            <p className="m-0 text-[11px] text-amber-300/90 mt-1">
-              {linha.aguardandoInicio ? `${linha.nome} começa em ${dataBr(linha.aguardandoInicio)}` : "Iniciante a definir"}
-              {linha.substituiNome ? ` · no lugar de ${linha.substituiNome}` : ""}
-            </p>
+        <div className="flex items-start gap-3" style={{ minWidth: 0 }}>
+          {onSelecionar && (
+            <input
+              type="checkbox"
+              checked={!!selecionado}
+              onChange={() => onSelecionar(linha)}
+              aria-label={`Selecionar ${linha.nome} para confirmar em lote`}
+              className="mt-1 shrink-0"
+              style={{ width: 20, height: 20, accentColor: STATUS.acao }}
+            />
           )}
+          <div style={{ minWidth: 0 }}>
+            <p className="m-0 text-white font-semibold text-[15px] break-words">
+              {linha.vaga ? (linha.aguardandoInicio ? "Posto vago" : "Vaga em aberto") : linha.nome}
+            </p>
+            <p className="m-0 text-xs text-white/55 mt-0.5">
+              {[linha.horario, rotuloRegra(linha.regraDias), linha.matricula ? `Mat. ${linha.matricula}` : null].filter(Boolean).join(" · ")}
+            </p>
+            {linha.vaga && (
+              <p className="m-0 text-xs text-amber-300/90 mt-1">
+                {linha.aguardandoInicio ? `${linha.nome} começa em ${dataBr(linha.aguardandoInicio)}` : "Iniciante a definir"}
+                {linha.substituiNome ? ` · no lugar de ${linha.substituiNome}` : ""}
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           {reg && (
-            <span className="text-[11px] font-bold rounded-full px-2 py-0.5" style={{ color: cor?.texto, border: `1px solid ${cor?.borda}` }}>
+            <span className="text-xs font-bold rounded-full px-2 py-0.5" style={{ color: cor?.texto, border: `1px solid ${cor?.borda}` }}>
               {ROTULO_STATUS[reg.status] ?? reg.status}
             </span>
           )}
-          {linha.iniciante && (
-            <span className="text-[10px] font-bold rounded-full px-2 py-0.5" style={{ color: "#fbbf24", border: "1px solid rgba(251,191,36,0.5)" }}>
-              🆕 Iniciante
+          {pendente && !folga && linha.plantao !== null && (
+            <span className="text-xs font-bold rounded-full px-2 py-0.5" style={{ color: STATUS.pendenteTexto, border: "1px solid rgba(245,158,11,0.5)" }}>
+              A confirmar
             </span>
           )}
-          {!reg && folga && <span className="text-[11px] text-white/50">Folga pela escala</span>}
-          {!reg && linha.plantao === null && !linha.vaga && <span className="text-[11px] text-amber-300">Escala a definir</span>}
+          {linha.iniciante && (
+            <span className="text-[11px] font-bold rounded-full px-2 py-0.5" style={{ color: "#fbbf24", border: "1px solid rgba(251,191,36,0.5)" }}>
+              Iniciante
+            </span>
+          )}
+          {!reg && folga && <span className="text-xs text-white/50">Folga pela escala</span>}
+          {!reg && linha.plantao === null && !linha.vaga && <span className="text-xs text-amber-300">Escala a definir</span>}
           {!linha.vaga && (
-            <button type="button" onClick={() => onAcao({ tipo: "cadastro", linha })} className="text-[11px] text-white/40 underline">
+            <button type="button" onClick={() => onAcao({ tipo: "cadastro", linha })} className="text-xs text-white/45 underline py-1">
               Editar
             </button>
           )}
@@ -2333,22 +2381,22 @@ function CartaoColaborador({
       </div>
 
       {linha.remanejadoDe && (
-        <p className="m-0 mt-2 text-[11px]" style={{ color: "#93c5fd" }}>
-          🔀 Remanejado(a) {linha.remanejadoDe.reserva ? "da Reserva Técnica" : `de ${linha.remanejadoDe.posto}`} a partir de {dataBr(linha.remanejadoDe.inicio)}
+        <p className="m-0 mt-2 text-xs" style={{ color: "#93c5fd" }}>
+          Remanejado(a) {linha.remanejadoDe.reserva ? "da Reserva Técnica" : `de ${linha.remanejadoDe.posto}`} a partir de {dataBr(linha.remanejadoDe.inicio)}
           <span className="block text-white/45">
             por {linha.remanejadoDe.usuarioNome ?? "—"} em {dataHoraBr(linha.remanejadoDe.criadoEm)}
           </span>
         </p>
       )}
       {linha.exclusaoPendente && (
-        <p className="m-0 mt-2 text-[11px]" style={{ color: "#ff6b6b" }}>
-          🗑 Exclusão pedida por {linha.exclusaoPendente.solicitadoPorNome} (último dia {dataBr(linha.exclusaoPendente.ultimoDia)}) — aguardando o Admin Master
+        <p className="m-0 mt-2 text-xs" style={{ color: "#ff6b6b" }}>
+          Exclusão pedida por {linha.exclusaoPendente.solicitadoPorNome} (último dia {dataBr(linha.exclusaoPendente.ultimoDia)}) — aguardando o Admin Master
           <span className="block text-white/45">Motivo: {linha.exclusaoPendente.motivo}</span>
         </p>
       )}
       {linha.remanejadoPara && (
-        <p className="m-0 mt-2 text-[11px]" style={{ color: "#93c5fd" }}>
-          🔀 Remanejado(a) para {linha.remanejadoPara.posto} a partir de {dataBr(linha.remanejadoPara.inicio)}
+        <p className="m-0 mt-2 text-xs" style={{ color: "#93c5fd" }}>
+          Remanejado(a) para {linha.remanejadoPara.posto} a partir de {dataBr(linha.remanejadoPara.inicio)}
           <span className="block text-white/45">
             por {linha.remanejadoPara.usuarioNome ?? "—"} em {dataHoraBr(linha.remanejadoPara.criadoEm)}
           </span>
@@ -2357,7 +2405,7 @@ function CartaoColaborador({
 
       {reg?.cobrindoPostoNome && (
         <p className="m-0 mt-2 text-xs" style={{ color: "#93c5fd" }}>
-          📍 Foi para <b>{reg.cobrindoPostoNome}</b> — {ROTULO_MOTIVO_RESERVA[reg.cobrindoMotivo ?? ""] ?? reg.cobrindoMotivo}
+          Foi para <b>{reg.cobrindoPostoNome}</b> — {ROTULO_MOTIVO_RESERVA[reg.cobrindoMotivo ?? ""] ?? reg.cobrindoMotivo}
           {reg.cobrindoNome ? (reg.cobrindoMotivo === "APOIO" || reg.cobrindoMotivo === "TREINAMENTO" || reg.cobrindoMotivo === "VAGO" || reg.cobrindoMotivo === "DEMITIDO" ? `: ${reg.cobrindoNome}` : ` de ${reg.cobrindoNome}`) : ""}
         </p>
       )}
@@ -2365,7 +2413,7 @@ function CartaoColaborador({
         <p className="m-0 mt-2 text-xs text-white/75">
           {reg.coberturaTipo && (
             <>
-              Cobertura: <b>{ROTULO_COBERTURA[reg.coberturaTipo]}</b>
+              Quem cobriu: <b>{ROTULO_COBERTURA[reg.coberturaTipo]}</b>
               {reg.coberturaNome ? ` — ${reg.coberturaNome}` : ""}
               {reg.coberturaValor != null ? ` (${moeda(reg.coberturaValor)})` : ""}
             </>
@@ -2374,15 +2422,44 @@ function CartaoColaborador({
         </p>
       )}
 
-      {botoesVisiveis && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
-          {botao("CONFIRMADO", "✅ Confirmado", true)}
-          {botao("FALTA", "❌ Falta", false)}
-          {botao("FERIAS", "🏖 Férias", false)}
-          {botao("RECOLHIMENTO", "⛔ Recolhimento", false)}
-          {botao("DEMITIDO", "🚫 Demitido", false)}
-          {botao("FOLGA", "💤 Folga", false)}
-          {botao("TROCA", "🔄 Troca de plantão", false)}
+      {/* Ação principal: Confirmar (grande) + as demais situações num menu só */}
+      {botoesVisiveis && !reg && (
+        <div className="grid gap-2 mt-3" style={{ gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr)" }}>
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => escolher("CONFIRMADO")}
+            className="h-12 rounded-xl text-sm font-bold text-white"
+            style={{ background: STATUS.acao, opacity: ocupado ? 0.5 : 1 }}
+          >
+            ✓ Confirmar {reserva ? "(informar posto)" : ""}
+          </button>
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => setVerSituacoes((v) => !v)}
+            aria-expanded={verSituacoes}
+            className="h-12 rounded-xl text-[13px] font-semibold"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.88)" }}
+          >
+            Outra situação {verSituacoes ? "▴" : "▾"}
+          </button>
+        </div>
+      )}
+      {botoesVisiveis && reg && !verSituacoes && (
+        <button type="button" disabled={ocupado} onClick={() => setVerSituacoes(true)} className="mt-2 mr-5 text-xs underline py-1" style={{ color: STATUS.acaoClaro }}>
+          Alterar situação
+        </button>
+      )}
+      {botoesVisiveis && verSituacoes && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
+          {reg && botao("CONFIRMADO", "Confirmado", true)}
+          {botao("FALTA", "Falta", false)}
+          {botao("FERIAS", "Férias", false)}
+          {botao("RECOLHIMENTO", "Recolhimento", false)}
+          {botao("DEMITIDO", "Demitido", false)}
+          {botao("FOLGA", "Folga", false)}
+          {botao("TROCA", "Troca de plantão", false)}
         </div>
       )}
 
@@ -2392,12 +2469,12 @@ function CartaoColaborador({
             type="button"
             disabled={ocupado}
             onClick={() => onAcao({ tipo: "cobertura", linha, status: "VAGO" })}
-            className="h-11 rounded-lg text-xs font-bold"
+            className="h-11 rounded-lg text-[13px] font-bold"
             style={{ background: CORES_STATUS.vermelho.fundo, border: `1px solid ${CORES_STATUS.vermelho.borda}`, color: CORES_STATUS.vermelho.texto }}
           >
             {reserva ? (reg ? "Alterar" : "Registrar vaga em aberto") : reg ? "Alterar cobertura" : "Registrar cobertura"}
           </button>
-          <button type="button" onClick={() => onAcao({ tipo: "iniciante", linha })} className="h-11 rounded-lg text-xs font-bold border border-white/15 text-white/80">
+          <button type="button" onClick={() => onAcao({ tipo: "iniciante", linha })} className="h-11 rounded-lg text-[13px] font-bold border border-white/15 text-white/85">
             Informar iniciante
           </button>
         </div>
@@ -2407,33 +2484,38 @@ function CartaoColaborador({
         <button
           type="button"
           onClick={() => onAcao({ tipo: "remanejar", linha })}
-          className="w-full h-10 rounded-lg mt-2 text-xs font-bold border"
+          className="w-full h-11 rounded-lg mt-2 text-[13px] font-bold border"
           style={{ borderColor: "rgba(96,165,250,0.5)", color: "#93c5fd", background: "rgba(96,165,250,0.08)" }}
         >
-          🔀 Remanejado para posto
+          Remanejado para posto
         </button>
       )}
       {!reserva && !linha.vaga && !linha.remanejadoPara && (
-        <button type="button" onClick={() => onAcao({ tipo: "remanejar", linha })} className="mt-2 text-[11px] underline" style={{ color: "#93c5fd" }}>
-          🔀 Remanejar para outro posto
+        <button type="button" onClick={() => onAcao({ tipo: "remanejar", linha })} className="mt-2 text-xs underline py-1" style={{ color: "#93c5fd" }}>
+          Remanejar para outro posto
         </button>
       )}
 
       {podeMarcar && folga && !mostrarMesmoAssim && !linha.vaga && (
-        <button type="button" onClick={() => setMostrarMesmoAssim(true)} className="mt-2 text-[11px] text-white/50 underline">
+        <button type="button" onClick={() => setMostrarMesmoAssim(true)} className="mt-2 ml-3 text-xs text-white/55 underline py-1">
           Trabalhou mesmo assim? Marcar
         </button>
       )}
 
       {reg && podeMarcar && (
         <div className="flex items-center justify-between gap-2 mt-2">
-          <span className="text-[10px] text-white/35">
-            por {reg.registradoPorNome} · {new Date(reg.atualizadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+          <span className="text-[11px] text-white/45">
+            {ROTULO_STATUS[reg.status] ?? reg.status} por {reg.registradoPorNome} · {new Date(reg.atualizadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
           </span>
-          <button type="button" disabled={ocupado} onClick={() => onDesmarcar(linha)} className="text-[11px] text-white/50 underline">
+          <button type="button" disabled={ocupado} onClick={() => onDesmarcar(linha)} className="text-xs text-white/55 underline py-1">
             {reg.status === "RECOLHIMENTO" ? "Desfazer recolhimento" : reg.status === "DEMITIDO" ? "Desfazer demissão" : reg.cobrindoPostoNome ? "Desmarcar (desfaz no posto também)" : "Desmarcar"}
           </button>
         </div>
+      )}
+      {reg && !podeMarcar && (
+        <p className="m-0 mt-2 text-[11px] text-white/45">
+          por {reg.registradoPorNome} · {new Date(reg.atualizadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}
+        </p>
       )}
     </div>
   );
@@ -2599,7 +2681,7 @@ function LimiteNoturno({ posto, onSalvo }: { posto: DiaResposta["posto"]; onSalv
             Máx. par
             <input value={par} onChange={(e) => setPar(e.target.value)} inputMode="numeric" className={`${estiloCampo} w-24`} />
           </label>
-          <button type="button" disabled={salvando} onClick={salvar} className="h-10 px-4 rounded-full text-white text-xs font-semibold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
+          <button type="button" disabled={salvando} onClick={salvar} className="h-10 px-4 rounded-full text-white text-xs font-semibold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
             {salvando ? "Salvando..." : "Salvar"}
           </button>
           <button type="button" onClick={() => setEditando(false)} className="h-10 px-3 text-white/60 text-xs underline">
@@ -2702,16 +2784,55 @@ export default function ConfirmacaoPosto() {
     await Promise.all([carregarDia(), carregarPostos()]);
   };
 
+  // Seleção para confirmar em lote e aviso de sucesso (12/2026).
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [aviso, setAviso] = useState<{ texto: string; desfazerId?: string } | null>(null);
+  const temporizadorAviso = useRef<number | null>(null);
+  const diaAtual = useRef<DiaResposta | null>(null);
+  diaAtual.current = dia;
+  useEffect(() => setSelecionados([]), [postoId, data, aba]);
+  const mostrarAviso = (texto: string, desfazerId?: string) => {
+    if (temporizadorAviso.current) window.clearTimeout(temporizadorAviso.current);
+    setAviso({ texto, desfazerId });
+    temporizadorAviso.current = window.setTimeout(() => setAviso(null), 9000);
+  };
+  const horaAgora = () => new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+
   const marcar = async (linha: LinhaColaborador, status: Status) => {
     setOcupado(true);
     try {
       await apiPostos("/registros", { method: "POST", body: JSON.stringify({ colaboradorId: linha.id, data, status }) });
       await recarregar();
+      setSelecionados((sel) => sel.filter((x) => x !== linha.id));
+      mostrarAviso(`${ROTULO_STATUS[status] ?? status}: ${linha.nome} — registrado às ${horaAgora()}.`, status === "CONFIRMADO" ? linha.id : undefined);
     } catch (e) {
       alert((e as Error).message);
     } finally {
       setOcupado(false);
     }
+  };
+
+  // Confirmação em lote: grava uma pessoa de cada vez, pela mesma rota do
+  // botão Confirmar (o servidor confere as regras e o histórico de cada uma).
+  const confirmarLote = async () => {
+    const linhas = (dia?.colaboradores ?? []).filter((l) => selecionados.includes(l.id) && podeLote(l, dia?.posto.tipo === "RESERVA"));
+    if (!linhas.length) return;
+    setOcupado(true);
+    const falhas: string[] = [];
+    let ok = 0;
+    for (const l of linhas) {
+      try {
+        await apiPostos("/registros", { method: "POST", body: JSON.stringify({ colaboradorId: l.id, data, status: "CONFIRMADO" }) });
+        ok += 1;
+      } catch (e) {
+        falhas.push(`${l.nome}: ${(e as Error).message}`);
+      }
+    }
+    await recarregar();
+    setSelecionados([]);
+    setOcupado(false);
+    mostrarAviso(`${ok} ${ok === 1 ? "colaborador confirmado" : "colaboradores confirmados"} às ${horaAgora()}.${falhas.length ? ` Não foi possível confirmar ${falhas.length}.` : ""}`);
+    if (falhas.length) alert(`Não foi possível confirmar:\n${falhas.join("\n")}`);
   };
 
   const desmarcar = async (linha: LinhaColaborador) => {
@@ -2779,14 +2900,28 @@ export default function ConfirmacaoPosto() {
     };
   }, [postos]);
 
+  // Dentro de cada área: primeiro quem falta confirmar, depois as
+  // ocorrências, os confirmados e, por último, quem está de folga.
+  const ORDEM_SITUACAO: Record<Situacao, number> = { pendente: 0, ocorrencia: 1, confirmado: 2, folga: 3 };
   const grupos = useMemo(() => {
     const mapa = new Map<string, LinhaColaborador[]>();
     for (const l of dia?.colaboradores ?? []) {
       const chave = ROTULO_AREA[l.area] ?? l.area;
       mapa.set(chave, [...(mapa.get(chave) ?? []), l]);
     }
-    return [...mapa.entries()];
+    return [...mapa.entries()].map(([area, linhas]) => [area, [...linhas].sort((a, b) => ORDEM_SITUACAO[situacaoDa(a)] - ORDEM_SITUACAO[situacaoDa(b)])] as [string, LinhaColaborador[]]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dia]);
+  const contagem = useMemo(() => {
+    const c = { pendente: 0, ocorrencia: 0, confirmado: 0, folga: 0 };
+    for (const l of dia?.colaboradores ?? []) c[situacaoDa(l)] += 1;
+    return c;
+  }, [dia]);
+  const elegiveisLote = useMemo(
+    () => (dia && dia.podeMarcar ? dia.colaboradores.filter((l) => podeLote(l, dia.posto.tipo === "RESERVA")).map((l) => l.id) : []),
+    [dia],
+  );
+  const alternarSelecao = (l: LinhaColaborador) => setSelecionados((sel) => (sel.includes(l.id) ? sel.filter((x) => x !== l.id) : [...sel, l.id]));
 
   // Efetivo do posto aberto: aparece logo abaixo da linha do posto (seta).
   const detalhe = postoId ? (
@@ -2807,6 +2942,48 @@ export default function ConfirmacaoPosto() {
                     />
                   )}
                   {dia.colaboradores.length === 0 && <p className="text-sm text-white/50">Ninguém nesta aba neste dia.</p>}
+                  {dia.colaboradores.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      <span className="text-xs font-bold rounded-lg px-3 py-1.5" style={{ background: STATUS.pendenteSuave, color: STATUS.pendenteTexto }}>
+                        {contagem.pendente} a confirmar
+                      </span>
+                      <span className="text-xs font-bold rounded-lg px-3 py-1.5" style={{ background: STATUS.atencaoSuave, color: STATUS.atencaoTexto }}>
+                        {contagem.ocorrencia} com ocorrência
+                      </span>
+                      <span className="text-xs font-bold rounded-lg px-3 py-1.5" style={{ background: STATUS.concluidoSuave, color: STATUS.concluidoTexto }}>
+                        {contagem.confirmado} confirmados
+                      </span>
+                      {contagem.folga > 0 && (
+                        <span className="text-xs font-bold rounded-lg px-3 py-1.5" style={{ background: STATUS.neutroSuave, color: "#D4D4D8" }}>
+                          {contagem.folga} de folga
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {elegiveisLote.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 mt-3 rounded-xl p-3" style={{ background: STATUS.acaoSuave }}>
+                      <span className="text-[13px] text-white/90 flex-1" style={{ minWidth: 160 }}>
+                        {selecionados.length ? `${selecionados.length} selecionado${selecionados.length > 1 ? "s" : ""}` : "Confirmar vários de uma vez"}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        onClick={() => setSelecionados(selecionados.length === elegiveisLote.length ? [] : elegiveisLote)}
+                        className="h-11 px-3 rounded-lg text-[13px] font-semibold border border-white/20 text-white/90"
+                      >
+                        {selecionados.length === elegiveisLote.length ? "Limpar seleção" : `Selecionar os ${elegiveisLote.length} pendentes`}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={ocupado || !selecionados.length}
+                        onClick={confirmarLote}
+                        className="h-11 px-4 rounded-lg text-[13px] font-bold text-white disabled:opacity-40"
+                        style={{ background: STATUS.acao }}
+                      >
+                        ✓ Confirmar {selecionados.length || ""} selecionado{selecionados.length === 1 ? "" : "s"}
+                      </button>
+                    </div>
+                  )}
                   {grupos.map(([area, linhas]) => (
                     <div key={area} className="mt-3">
                       <p className="text-[11px] uppercase tracking-wider text-white/45 mb-2" style={{ fontFamily: FONTES.mono }}>
@@ -2819,6 +2996,8 @@ export default function ConfirmacaoPosto() {
                           reserva={dia.posto.tipo === "RESERVA"}
                           podeMarcar={dia.podeMarcar}
                           ocupado={ocupado}
+                          selecionado={selecionados.includes(l.id)}
+                          onSelecionar={elegiveisLote.length > 1 && elegiveisLote.includes(l.id) ? alternarSelecao : undefined}
                           onMarcar={(l, s) => comMotivo(l, () => marcar(l, s).finally(limparMotivo))}
                           onAcao={acaoComMotivo}
                           onDesmarcar={(l) => comMotivo(l, () => desmarcar(l).finally(limparMotivo))}
@@ -3050,6 +3229,32 @@ export default function ConfirmacaoPosto() {
         </div>
       </div>
 
+      {aviso && (
+        <div
+          role="status"
+          className="fixed left-1/2 flex items-center gap-3 rounded-xl px-4 py-3 shadow-lg"
+          style={{ transform: "translateX(-50%)", bottom: "calc(84px + env(safe-area-inset-bottom))", zIndex: 70, width: "min(560px, calc(100vw - 24px))", background: "#0F2A18", border: "1px solid #166534", color: "#BBF7D0" }}
+        >
+          <span aria-hidden="true" style={{ fontSize: 18 }}>✓</span>
+          <span className="flex-1 text-[13px] font-semibold">{aviso.texto}</span>
+          {aviso.desfazerId && (
+            <button
+              type="button"
+              className="text-[13px] font-bold underline px-1 py-2"
+              onClick={() => {
+                const l = diaAtual.current?.colaboradores.find((x) => x.id === aviso.desfazerId);
+                setAviso(null);
+                if (l?.registro) comMotivo(l, () => desmarcar(l).finally(limparMotivo));
+              }}
+            >
+              Desfazer
+            </button>
+          )}
+          <button type="button" aria-label="Fechar aviso" className="text-[15px] px-1 py-2" onClick={() => setAviso(null)}>
+            ✕
+          </button>
+        </div>
+      )}
       {acao?.tipo === "cobertura" && <JanelaCobertura linha={acao.linha} postoId={postoId ?? ""} data={data} status={acao.status} semCobertura={dia?.posto.tipo === "RESERVA"} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "reservaDestino" && <JanelaReservaDestino linha={acao.linha} data={data} onFechar={fecharAcao} onSalvo={salvoAcao} />}
       {acao?.tipo === "apoio" && (
