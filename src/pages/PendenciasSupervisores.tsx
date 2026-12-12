@@ -286,6 +286,23 @@ function Detalhe({ id, onSalvo }: { id: string; onSalvo: () => void }) {
             </>
           )}
         </dl>
+        {Array.isArray(det.condominios) && det.condominios.length > 0 && (
+          <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
+            <p style={{ margin: 0, fontSize: 13, color: "#a1a1aa" }}>Condomínios ({det.condominios.length})</p>
+            {(det.condominios as { id: string; nome: string; colaboradores: string[]; total: number; comAtraso: number }[]).map((c) => {
+              const falta = c.total - c.comAtraso;
+              return (
+                <div key={c.id} style={{ background: SUPERFICIE.cartaoElevado, borderRadius: 10, padding: "8px 10px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: CORES.texto }}>{c.nome}</span>
+                    <Selo tom={falta > 0 ? "atencao" : "pendente"}>{falta > 0 ? `${falta} sem confirmação` : "confirmado com atraso"}</Selo>
+                  </div>
+                  <p style={{ margin: "3px 0 0", fontSize: 12, color: "#a1a1aa" }}>{c.colaboradores.join(", ")}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div style={{ background: SUPERFICIE.cartao, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
