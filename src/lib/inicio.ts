@@ -263,6 +263,7 @@ interface UniformeInicio {
   estoqueMinimo: number;
   ativo: boolean;
   estoqueBaixo: boolean;
+  linha?: string;
 }
 
 async function painelEstoque(ind: Indicador[], pend: Pendencia[]) {
@@ -291,6 +292,30 @@ async function painelEstoque(ind: Indicador[], pend: Pendencia[]) {
       rota: "/estoque/uniformes",
       acao: "Repor",
     });
+  }
+
+  // Estoque de materiais (12/2026): só entra em "Precisa de atenção".
+  // Confere a linha de cada item (servidor antigo ignora o filtro).
+  try {
+    const mats = (await obter<UniformeInicio[]>(`${API_URL}/api/estoque/uniformes?linha=MATERIAL`)).filter((u) => u.linha === "MATERIAL");
+    const mBaixos = mats.filter((u) => u.ativo !== false && u.estoqueBaixo && u.estoqueMinimo > 0);
+    if (mBaixos.length > 0) {
+      const mZerados = mBaixos.filter((u) => u.saldo <= 0);
+      pend.push({
+        id: "estoque-materiais",
+        tom: mZerados.length ? "atencao" : "pendente",
+        icone: "estoque",
+        titulo: `${plural(mBaixos.length, "material", "materiais")} abaixo do estoque mínimo`,
+        detalhe: listaCurta(
+          mBaixos.sort((a, b) => a.saldo - a.estoqueMinimo - (b.saldo - b.estoqueMinimo)).map((u) => `${u.nome} ${u.tamanho} (${u.saldo}/${u.estoqueMinimo})`),
+          2,
+        ),
+        rota: "/estoque/uniformes?linha=MATERIAL",
+        acao: "Repor",
+      });
+    }
+  } catch {
+    /* sem materiais ou servidor antigo: não mostra nada */
   }
 }
 
