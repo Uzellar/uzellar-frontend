@@ -26,7 +26,7 @@ import {
 // Lembrete opcional: notificação no celular de quem criou.
 
 const campo =
-  "rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60";
+  "rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60";
 
 interface CondominioSimples {
   id: string;
@@ -38,7 +38,7 @@ function Chip({ ativo, onClick, children }: { ativo: boolean; onClick: () => voi
     <button
       type="button"
       onClick={onClick}
-      className={`h-8 px-3 rounded-full border text-xs font-semibold ${ativo ? "border-[#FF3B3B] bg-[#FF3B3B]/15 text-white" : "border-white/10 text-white/60"}`}
+      className={`h-8 px-3 rounded-full border text-xs font-semibold ${ativo ? "border-[#3B82F6] bg-[#2563EB]/15 text-white" : "border-white/10 text-white/60"}`}
     >
       {children}
     </button>
@@ -53,7 +53,7 @@ function SeletorTipo({ tipo, setTipo }: { tipo: TipoAnotacao; setTipo: (t: TipoA
           key={t}
           type="button"
           onClick={() => setTipo(t)}
-          className={`h-9 flex-1 rounded-lg border text-sm font-semibold ${tipo === t ? "border-[#FF3B3B] bg-[#FF3B3B]/15 text-white" : "border-white/10 text-white/60"}`}
+          className={`h-9 flex-1 rounded-lg border text-sm font-semibold ${tipo === t ? "border-[#3B82F6] bg-[#2563EB]/15 text-white" : "border-white/10 text-white/60"}`}
         >
           {t === "ANOTACAO" ? "📝 Anotação" : "⚠️ Ocorrência"}
         </button>
@@ -73,7 +73,7 @@ function CampoLembrete({ valor, setValor, avisoPush }: { valor: string; setValor
   return (
     <div>
       <label className="flex items-center gap-2 text-sm text-white/80 cursor-pointer select-none">
-        <input type="checkbox" checked={ligado} onChange={(e) => setValor(e.target.checked ? padrao() : "")} className="w-4 h-4 accent-[#FF3B3B]" />
+        <input type="checkbox" checked={ligado} onChange={(e) => setValor(e.target.checked ? padrao() : "")} className="w-4 h-4 accent-[#2563EB]" />
         🔔 Me lembrar (notificação no celular)
       </label>
       {ligado && (
@@ -134,7 +134,7 @@ function CartaoNotificacoes({ estado, aoMudar }: { estado: EstadoPush | null; ao
             type="button"
             disabled={ocupado}
             onClick={() => executar(async () => { await ativarPush(); return "Notificações ativadas."; })}
-            className="h-9 px-4 rounded-lg bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-40"
+            className="h-9 px-4 rounded-lg bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-40"
           >
             {ocupado ? "Ativando..." : "Ativar notificações"}
           </button>
@@ -218,7 +218,7 @@ function CartaoAnotacao({
 
   const resolvida = a.status === "RESOLVIDA";
   return (
-    <div ref={ref} className={`rounded-xl border p-4 mb-3 ${destaque ? "border-[#FF3B3B] bg-[#FF3B3B]/10" : "border-white/10 bg-white/[0.03]"} ${resolvida ? "opacity-70" : ""}`}>
+    <div ref={ref} className={`rounded-xl border p-4 mb-3 ${destaque ? "border-[#3B82F6] bg-[#2563EB]/10" : "border-white/10 bg-white/[0.03]"} ${resolvida ? "opacity-70" : ""}`}>
       <div className="flex flex-wrap gap-2 items-center mb-2">
         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${a.tipo === "OCORRENCIA" ? "bg-amber-500/15 text-amber-300" : "bg-white/10 text-white/70"}`}>
           {a.tipo === "OCORRENCIA" ? "⚠️ Ocorrência" : "📝 Anotação"}
@@ -235,7 +235,7 @@ function CartaoAnotacao({
           <textarea value={texto} maxLength={2000} rows={4} onChange={(e) => setTexto(e.target.value)} className={`${campo} py-2 w-full`} />
           {a.minha && <CampoLembrete valor={lembrete} setValor={setLembrete} avisoPush={avisoPush} />}
           <div className="flex gap-2">
-            <button type="button" disabled={ocupado || !texto.trim()} onClick={salvar} className="h-9 px-4 rounded-lg bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30">
+            <button type="button" disabled={ocupado || !texto.trim()} onClick={salvar} className="h-9 px-4 rounded-lg bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30">
               {ocupado ? "Salvando..." : "Salvar"}
             </button>
             <button type="button" onClick={() => setEditando(false)} className="h-9 px-3 rounded-lg border border-white/10 text-white/70 text-sm">
@@ -399,7 +399,7 @@ export default function Anotacoes() {
                   type="button"
                   disabled={salvando || !texto.trim()}
                   onClick={criar}
-                  className="h-10 px-6 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30"
+                  className="h-10 px-6 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
                 >
                   {salvando ? "Salvando..." : "Salvar"}
                 </button>

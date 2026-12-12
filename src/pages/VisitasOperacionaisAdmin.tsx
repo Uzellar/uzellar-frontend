@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
 
 // Aba separada de propósito da tela de "Condomínios" — aqui só vive
@@ -457,7 +457,7 @@ export default function VisitasOperacionaisAdmin() {
                   <button
                     onClick={() => baixarRelatorio("pdf")}
                     disabled={baixandoRelatorio === "pdf"}
-                    style={{ height: 34, padding: "0 14px", borderRadius: 8, background: CORES.vermelho, color: "#fff", border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+                    style={{ height: 34, padding: "0 14px", borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
                   >
                     {baixandoRelatorio === "pdf" ? "Gerando..." : "Baixar PDF"}
                   </button>

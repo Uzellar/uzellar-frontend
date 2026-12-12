@@ -20,7 +20,7 @@ import {
 // qualquer condomínio; só o Admin Master exclui e cadastra novos tipos.
 
 const campo =
-  "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60";
+  "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60";
 const rotulo = "block text-[11px] tracking-wide text-white/50 mb-1";
 
 interface Dados {
@@ -97,7 +97,7 @@ function CamposEquipamento({ d, setD, tipos }: { d: Dados; setD: (d: Dados) => v
               type="button"
               onClick={() => setD({ ...d, propriedade: p })}
               className={`h-10 flex-1 rounded-lg border text-sm font-semibold ${
-                d.propriedade === p ? "border-[#FF3B3B] bg-[#FF3B3B]/15 text-white" : "border-white/10 text-white/60"
+                d.propriedade === p ? "border-[#3B82F6] bg-[#2563EB]/15 text-white" : "border-white/10 text-white/60"
               }`}
             >
               {p === "EMPRESA" ? "Da empresa" : "Aluguel"}
@@ -159,7 +159,7 @@ function LinhaEquipamento({ item, tipos, master, aoMudar }: { item: EquipamentoP
         <div>
           <CamposEquipamento d={d} setD={setD} tipos={tipos} />
           <div className="flex gap-2 mt-3">
-            <button type="button" disabled={salvando || !valido(d)} onClick={salvar} className="h-9 px-4 rounded-lg bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30">
+            <button type="button" disabled={salvando || !valido(d)} onClick={salvar} className="h-9 px-4 rounded-lg bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30">
               {salvando ? "Salvando..." : "Salvar"}
             </button>
             <button type="button" onClick={() => setEditando(false)} className="h-9 px-3 rounded-lg border border-white/10 text-white/70 text-sm">
@@ -243,7 +243,7 @@ function TiposEquipamento({ tipos, aoMudar }: { tipos: TipoEquipamento[]; aoMuda
               onClick={async () => {
                 if (await executar("/tipos", enviarJson("POST", { nome: novo.trim() }))) setNovo("");
               }}
-              className="h-10 px-4 rounded-lg bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30"
+              className="h-10 px-4 rounded-lg bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
             >
               Adicionar
             </button>
@@ -260,7 +260,7 @@ function TiposEquipamento({ tipos, aoMudar }: { tipos: TipoEquipamento[]; aoMuda
                     onClick={async () => {
                       if (await executar(`/tipos/${t.id}`, enviarJson("PATCH", { nome: nomeEdit.trim() }))) setEditandoId(null);
                     }}
-                    className="h-10 px-3 rounded-lg bg-[#FF3B3B] text-white text-xs font-semibold disabled:opacity-30"
+                    className="h-10 px-3 rounded-lg bg-[#2563EB] text-white text-xs font-semibold disabled:opacity-30"
                   >
                     Salvar
                   </button>
@@ -385,7 +385,7 @@ export default function EquipamentosPosto() {
                   type="button"
                   disabled={salvando || !valido(novo)}
                   onClick={adicionar}
-                  className="mt-4 h-10 px-6 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30"
+                  className="mt-4 h-10 px-6 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
                 >
                   {salvando ? "Salvando..." : "Adicionar"}
                 </button>

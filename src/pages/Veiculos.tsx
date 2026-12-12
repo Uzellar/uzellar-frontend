@@ -7,7 +7,7 @@ import { Veiculo, apiMapas, formatarKm, formatarPlaca } from "../lib/mapaRonda";
 // Veículo desativado some da lista do supervisor, mas o histórico fica.
 
 const campo =
-  "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60";
+  "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60";
 
 function LinhaVeiculo({ v, aoSalvar }: { v: Veiculo; aoSalvar: () => void }) {
   const [editando, setEditando] = useState(false);
@@ -32,7 +32,7 @@ function LinhaVeiculo({ v, aoSalvar }: { v: Veiculo; aoSalvar: () => void }) {
         <div className="flex flex-wrap gap-2 items-center">
           <input value={modelo} onChange={(e) => setModelo(e.target.value)} className={`${campo} flex-1 min-w-[140px]`} />
           <input value={placa} onChange={(e) => setPlaca(e.target.value.toUpperCase())} className={`${campo} w-32`} />
-          <button type="button" onClick={() => salvar({ modelo, placa })} className="h-10 px-4 rounded-lg bg-[#FF3B3B] text-white text-sm font-semibold">
+          <button type="button" onClick={() => salvar({ modelo, placa })} className="h-10 px-4 rounded-lg bg-[#2563EB] text-white text-sm font-semibold">
             Salvar
           </button>
           <button type="button" onClick={() => setEditando(false)} className="h-10 px-3 rounded-lg border border-white/10 text-white/70 text-sm">
@@ -118,7 +118,7 @@ export default function Veiculos() {
                 type="button"
                 disabled={salvando || !modelo.trim() || !placa.trim()}
                 onClick={cadastrar}
-                className="h-10 px-5 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30"
+                className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
               >
                 {salvando ? "Salvando..." : "Cadastrar"}
               </button>

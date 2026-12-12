@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import jsQR from "jsqr";
 import NavAdmin from "../components/NavAdmin";
 import AvisoVisitaAndamento from "../components/AvisoVisitaAndamento";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 
 // "Registrar visita" (10/11/2026): o supervisor logado abre a câmera
 // dentro do Uzellar e lê o QR Code de VISITA impresso no condomínio.
@@ -110,7 +110,7 @@ export default function LerQrVisita() {
               <button
                 type="button"
                 onClick={() => setTentativa((n) => n + 1)}
-                style={{ height: 38, padding: "0 16px", borderRadius: 8, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
+                style={{ height: 38, padding: "0 16px", borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
               >
                 Tentar de novo
               </button>

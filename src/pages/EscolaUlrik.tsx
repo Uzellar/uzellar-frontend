@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import NavAdmin from "../components/NavAdmin";
 import AvisosCelular from "../components/AvisosCelular";
-import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
+import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, STATUS, estiloBotaoAcao } from "../theme";
 import {
   AREA_NOME,
   LETRAS,
@@ -159,11 +159,11 @@ function DetalheAvaliacao({ id, aoFechar, aoMudar }: { id: string; aoFechar: () 
             <span style={rotulo}>Observação (opcional)</span>
             <textarea style={areaTexto} value={obs} onChange={(e) => setObs(e.target.value)} maxLength={1000} placeholder="Ex.: conhece bem os procedimentos de acesso; reforçar regras da piscina." />
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "10px 0", cursor: "pointer" }}>
-              <input type="checkbox" checked={liberar} onChange={(e) => setLiberar(e.target.checked)} style={{ width: 16, height: 16, accentColor: CORES.vermelho }} />
+              <input type="checkbox" checked={liberar} onChange={(e) => setLiberar(e.target.checked)} style={{ width: 16, height: 16, accentColor: STATUS.acao }} />
               Liberar esta observação para o cliente (Portal do Cliente)
             </label>
             {erro && <p style={{ fontSize: 13, color: "#f87171", margin: "0 0 8px" }}>{erro}</p>}
-            <button type="button" disabled={salvando} onClick={validar} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 18px", fontSize: 13, opacity: salvando ? 0.6 : 1 }}>
+            <button type="button" disabled={salvando} onClick={validar} style={{ ...estiloBotaoAcao, height: 40, padding: "0 18px", fontSize: 13, opacity: salvando ? 0.6 : 1 }}>
               {salvando ? "Salvando..." : a.validadoEm ? "Salvar validação" : "✔ Validar avaliação"}
             </button>
           </div>
@@ -384,7 +384,7 @@ function EditarQuestao({ inicial, condominios, aoFechar, aoSalvar }: { inicial: 
         <button type="button" disabled={salvando} onClick={() => salvar(false)} style={{ ...estiloBotaoSecundario, height: 40, padding: "0 16px", fontSize: 13 }}>
           Salvar
         </button>
-        <button type="button" disabled={salvando} onClick={() => salvar(true)} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 18px", fontSize: 13, opacity: salvando ? 0.6 : 1 }}>
+        <button type="button" disabled={salvando} onClick={() => salvar(true)} style={{ ...estiloBotaoAcao, height: 40, padding: "0 18px", fontSize: 13, opacity: salvando ? 0.6 : 1 }}>
           Salvar e aprovar
         </button>
       </div>
@@ -465,7 +465,7 @@ function Questoes({ condominios, gerais, aoMudar }: { condominios: CondominioEsc
             ))}
           </select>
         </div>
-        <button type="button" onClick={() => setEditando(vazio)} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 18px", fontSize: 13 }}>
+        <button type="button" onClick={() => setEditando(vazio)} style={{ ...estiloBotaoAcao, height: 40, padding: "0 18px", fontSize: 13 }}>
           ＋ Nova questão
         </button>
       </div>
@@ -485,11 +485,11 @@ function Questoes({ condominios, gerais, aoMudar }: { condominios: CondominioEsc
               type="checkbox"
               checked={marcadas.length > 0 && marcadas.length === rascunhosVisiveis.length}
               onChange={(e) => setMarcadas(e.target.checked ? rascunhosVisiveis.map((q) => q.id) : [])}
-              style={{ width: 16, height: 16, accentColor: CORES.vermelho }}
+              style={{ width: 16, height: 16, accentColor: STATUS.acao }}
             />
             Marcar todos os rascunhos ({rascunhosVisiveis.length})
           </label>
-          <button type="button" disabled={!marcadas.length || ocupado} onClick={() => mudarStatus(marcadas, "APROVADA")} style={{ ...estiloBotaoPrimario, height: 36, padding: "0 14px", fontSize: 12, opacity: marcadas.length ? 1 : 0.5, background: "#16a34a", boxShadow: "none" }}>
+          <button type="button" disabled={!marcadas.length || ocupado} onClick={() => mudarStatus(marcadas, "APROVADA")} style={{ ...estiloBotaoAcao, height: 36, padding: "0 14px", fontSize: 12, opacity: marcadas.length ? 1 : 0.5, background: "#16a34a", boxShadow: "none" }}>
             ✅ Aprovar marcadas ({marcadas.length})
           </button>
         </div>
@@ -505,7 +505,7 @@ function Questoes({ condominios, gerais, aoMudar }: { condominios: CondominioEsc
           <div key={q.id} style={{ ...estiloCartaoVidro, padding: "12px 14px", opacity: q.status === "ARQUIVADA" ? 0.6 : 1 }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
               {q.status === "RASCUNHO" && (
-                <input type="checkbox" checked={marcadas.includes(q.id)} onChange={() => setMarcadas((m) => (m.includes(q.id) ? m.filter((x) => x !== q.id) : [...m, q.id]))} style={{ width: 16, height: 16, accentColor: CORES.vermelho }} />
+                <input type="checkbox" checked={marcadas.includes(q.id)} onChange={() => setMarcadas((m) => (m.includes(q.id) ? m.filter((x) => x !== q.id) : [...m, q.id]))} style={{ width: 16, height: 16, accentColor: STATUS.acao }} />
               )}
               <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999, color: q.status === "APROVADA" ? "#22c55e" : q.status === "RASCUNHO" ? "#f59e0b" : CORES.textoSecundario, border: `1px solid ${CORES.borda}` }}>
                 {STATUS_QUESTAO_NOME[q.status]}
@@ -619,7 +619,7 @@ function QrCodes({ condominios, gerais }: { condominios: CondominioEscola[]; ger
         <Janela titulo={`QR Code — ${aberto.nome}`} aoFechar={() => setAberto(null)} largura={480}>
           <img src={aberto.imagem} alt="QR Code da Escola Ulrik" style={{ width: "100%", borderRadius: 12 }} />
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-            <a href={aberto.imagem} download={`Escola Ulrik - ${aberto.nome}.png`} style={{ ...estiloBotaoPrimario, height: 40, padding: "0 16px", fontSize: 13, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            <a href={aberto.imagem} download={`Escola Ulrik - ${aberto.nome}.png`} style={{ ...estiloBotaoAcao, height: 40, padding: "0 16px", fontSize: 13, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
               ⬇ Baixar PNG
             </a>
             <button type="button" onClick={imprimir} style={{ ...estiloBotaoSecundario, height: 40, padding: "0 16px", fontSize: 13 }}>
