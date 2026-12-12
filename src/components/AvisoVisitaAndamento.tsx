@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { STATUS } from "../theme";
 import { useNavigate } from "react-router-dom";
 
 // Aviso "Você tem uma visita em andamento" (10/11/2026): procura neste
@@ -75,7 +76,7 @@ export default function AvisoVisitaAndamento() {
           <button
             type="button"
             onClick={() => navigate(`/visita/${v.condominioId}`)}
-            style={{ height: 36, padding: "0 16px", borderRadius: 8, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            style={{ height: 36, padding: "0 16px", borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
           >
             Continuar visita
           </button>

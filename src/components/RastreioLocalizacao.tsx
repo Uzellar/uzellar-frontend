@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { STATUS } from "../theme";
 import { API_URL, authHeaders, ehSupervisorPublico, getPerfil, getToken } from "../lib/api";
 
 // Localização da equipe (11/2026): no app do SUPERVISOR (celular
@@ -117,7 +118,7 @@ export default function RastreioLocalizacao() {
         <button
           type="button"
           onClick={entendi}
-          style={{ marginTop: 18, width: "100%", height: 46, borderRadius: 999, border: "none", background: "#FF3B3B", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
+          style={{ marginTop: 18, width: "100%", height: 46, borderRadius: 999, border: "none", background: STATUS.acao, color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
         >
           Entendi
         </button>
