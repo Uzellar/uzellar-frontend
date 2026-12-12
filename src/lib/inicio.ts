@@ -188,7 +188,31 @@ interface SolicitacaoInicio {
   criadoEm: string;
 }
 
+interface ResumoSolicitacoes {
+  abertas: number;
+  maisAntiga: string | null;
+  condominios: { id: string; nome: string; abertas: number }[];
+}
+
+// Resumo das solicitações abertas numa consulta só (GET /api/painel/
+// solicitacoes-abertas, 12/2026). Se o servidor ainda não tiver essa rota,
+// usa o jeito antigo (uma consulta por condomínio).
+async function resumoSolicitacoes(): Promise<{ abertas: number; maisAntiga: number | null; onde: string[] }> {
+  const r = await fetch(`${API_URL}/api/painel/solicitacoes-abertas`, { headers: authHeaders() });
+  if (r.ok) {
+    const d = (await r.json()) as ResumoSolicitacoes;
+    return { abertas: d.abertas, maisAntiga: d.maisAntiga ? Date.parse(d.maisAntiga) : null, onde: d.condominios.map((c) => c.nome) };
+  }
+  if (r.status !== 404) throw new Error(String(r.status));
+  return resumoSolicitacoesAntigo();
+}
+
 async function painelSolicitacoes(ind: Indicador[], pend: Pendencia[]) {
+  const { abertas, maisAntiga, onde } = await resumoSolicitacoes();
+  montarSolicitacoes(ind, pend, abertas, maisAntiga, onde);
+}
+
+async function resumoSolicitacoesAntigo(): Promise<{ abertas: number; maisAntiga: number | null; onde: string[] }> {
   const condominios = await obter<{ id: string; nome: string }[]>(`${API_URL}/api/condominios`);
   const resultados = await emLotes(condominios, 6, (c) =>
     obter<SolicitacaoInicio[]>(`${API_URL}/api/solicitacoes?${new URLSearchParams({ condominioId: c.id, status: "ABERTA" }).toString()}`).then((lista) => ({ c, lista: Array.isArray(lista) ? lista : [] })),
@@ -206,6 +230,10 @@ async function painelSolicitacoes(ind: Indicador[], pend: Pendencia[]) {
       if (!Number.isNaN(t) && (maisAntiga === null || t < maisAntiga)) maisAntiga = t;
     }
   }
+  return { abertas, maisAntiga, onde };
+}
+
+function montarSolicitacoes(ind: Indicador[], pend: Pendencia[], abertas: number, maisAntiga: number | null, onde: string[]) {
   ind.push({
     id: "solicitacoes",
     rotulo: "Solicitações abertas",
@@ -301,5 +329,21 @@ export async function carregarPainel(rotas: Set<string>): Promise<Painel> {
   } catch {
     /* sem armazenamento */
   }
+  window.dispatchEvent(new CustomEvent("uzellar-painel"));
   return painel;
 }
+
+// Uma carga por vez (Início e sino de pendências usam a mesma): se já há
+// uma em andamento, devolve a mesma promessa; se há resumo recente, usa-o.
+let cargaEmAndamento: Promise<Painel> | null = null;
+export function obterPainel(rotas: Set<string>, forcar = false): Promise<Painel> {
+  if (!forcar) {
+    const c = painelEmCache();
+    if (c) return Promise.resolve(c);
+  }
+  if (!cargaEmAndamento) cargaEmAndamento = carregarPainel(rotas).finally(() => (cargaEmAndamento = null));
+  return cargaEmAndamento;
+}
+
+// Rotas do menu que têm pendências no painel.
+export const ROTAS_PAINEL = ["/confirmacao-posto", "/dashboard-supervisao", "/solicitacoes", "/estoque/uniformes"];
