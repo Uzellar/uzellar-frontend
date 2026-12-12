@@ -183,6 +183,65 @@ async function painelVisitas(ind: Indicador[], pend: Pendencia[]) {
   }
 }
 
+// Pendências dos supervisores (12/2026) — só Administrador Master (a rota
+// só está no menu dele). Semana atual, mesmo resumo da tela do painel.
+interface PainelSupervisaoInicio {
+  indicadores: { comPendencias: number; naoRegularizadas: number; tratadas: number; semConfiguracao: number; totalSupervisores: number };
+  supervisores: { nome: string; semTratativa: number; abertas: number; configurado: boolean }[];
+}
+
+async function painelSupervisores(ind: Indicador[], pend: Pendencia[]) {
+  const d = await obter<PainelSupervisaoInicio>(`${API_URL}/api/supervisao/painel`);
+  const i = d.indicadores;
+  if (!i || !i.totalSupervisores) return;
+  const semTratativa = d.supervisores.reduce((t, s) => t + s.semTratativa, 0);
+  const comSemTratativa = d.supervisores.filter((s) => s.semTratativa > 0).sort((a, b) => b.semTratativa - a.semTratativa);
+  ind.push({
+    id: "supervisores",
+    rotulo: "Pendências dos supervisores",
+    valor: String(i.naoRegularizadas),
+    complemento:
+      i.naoRegularizadas === 0
+        ? "Nenhuma em aberto nesta semana"
+        : `${plural(i.comPendencias, "supervisor", "supervisores")} · ${semTratativa} sem tratativa`,
+    tom: i.naoRegularizadas === 0 ? "concluido" : semTratativa > 0 ? "atencao" : "pendente",
+    rota: "/pendencias-supervisores",
+  });
+  if (semTratativa > 0) {
+    pend.push({
+      id: "supervisores",
+      tom: "atencao",
+      icone: "alerta",
+      titulo: `${plural(semTratativa, "pendência de supervisor", "pendências de supervisores")} sem tratativa`,
+      detalhe: listaCurta(comSemTratativa.map((s) => `${s.nome} (${s.semTratativa})`), 3),
+      rota: "/pendencias-supervisores",
+      acao: "Tratar",
+    });
+  } else if (i.naoRegularizadas > 0) {
+    pend.push({
+      id: "supervisores",
+      tom: "pendente",
+      icone: "alerta",
+      titulo: `${plural(i.naoRegularizadas, "pendência de supervisor tratada", "pendências de supervisores tratadas")}, aguardando regularização`,
+      detalhe: "Já conversado ou orientado — falta regularizar",
+      rota: "/pendencias-supervisores",
+      acao: "Ver",
+    });
+  }
+  if (i.semConfiguracao > 0) {
+    const nomes = d.supervisores.filter((s) => !s.configurado).map((s) => s.nome);
+    pend.push({
+      id: "supervisores",
+      tom: "pendente",
+      icone: "ajustes",
+      titulo: `${plural(i.semConfiguracao, "supervisor sem área definida", "supervisores sem área definida")} no painel`,
+      detalhe: listaCurta(nomes, 3),
+      rota: "/pendencias-supervisores",
+      acao: "Configurar",
+    });
+  }
+}
+
 interface SolicitacaoInicio {
   protocolo: string;
   criadoEm: string;
@@ -340,11 +399,12 @@ export async function carregarPainel(rotas: Set<string>): Promise<Painel> {
   const tarefas: [string, boolean, () => Promise<void>][] = [
     ["Confirmação de posto", rotas.has("/confirmacao-posto"), () => painelPostos(indicadores, pendencias)],
     ["Visitas", rotas.has("/dashboard-supervisao"), () => painelVisitas(indicadores, pendencias)],
+    ["Pendências dos supervisores", rotas.has("/pendencias-supervisores"), () => painelSupervisores(indicadores, pendencias)],
     ["Solicita Rápido", rotas.has("/solicitacoes"), () => painelSolicitacoes(indicadores, pendencias)],
     ["Estoque de uniformes", rotas.has("/estoque/uniformes"), () => painelEstoque(indicadores, pendencias)],
   ];
   await Promise.all(tarefas.filter(([, ok]) => ok).map(([nome, , fn]) => fn().catch(() => falhas.push(nome))));
-  const ordemInd = ["postos", "visitas", "solicitacoes", "estoque"];
+  const ordemInd = ["postos", "visitas", "supervisores", "solicitacoes", "estoque"];
   indicadores.sort((a, b) => ordemInd.indexOf(a.id) - ordemInd.indexOf(b.id));
   const peso: Record<TomStatus, number> = { atencao: 0, pendente: 1, acao: 2, neutro: 3, concluido: 4 };
   pendencias.sort((a, b) => peso[a.tom] - peso[b.tom] || ordemInd.indexOf(a.id) - ordemInd.indexOf(b.id));
@@ -371,4 +431,4 @@ export function obterPainel(rotas: Set<string>, forcar = false): Promise<Painel>
 }
 
 // Rotas do menu que têm pendências no painel.
-export const ROTAS_PAINEL = ["/confirmacao-posto", "/dashboard-supervisao", "/solicitacoes", "/estoque/uniformes"];
+export const ROTAS_PAINEL = ["/confirmacao-posto", "/dashboard-supervisao", "/pendencias-supervisores", "/solicitacoes", "/estoque/uniformes"];
