@@ -30,7 +30,7 @@ interface Resposta {
 const hojeBrasilia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const inicioDoMes = () => hojeBrasilia().slice(0, 8) + "01";
 
-const campo = "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white focus:outline-none focus:border-[#FF3B3B]/60";
+const campo = "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white focus:outline-none focus:border-[#3B82F6]/60";
 
 function Cartao({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
@@ -194,7 +194,7 @@ export default function MapasRondaAdmin() {
               </select>
             </label>
             <div className="col-span-2 md:col-span-5 flex gap-2 flex-wrap">
-              <button type="button" onClick={() => baixar("pdf")} disabled={!!baixando} className="h-10 px-5 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-40">
+              <button type="button" onClick={() => baixar("pdf")} disabled={!!baixando} className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-40">
                 {baixando === "pdf" ? "Gerando..." : "Baixar PDF"}
               </button>
               <button type="button" onClick={() => baixar("excel")} disabled={!!baixando} className="h-10 px-5 rounded-full border border-white/15 text-white text-sm font-semibold disabled:opacity-40">

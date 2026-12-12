@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
 
 type TipoServico = "LIMPEZA" | "MANUTENCAO" | "PORTARIA" | "SEGURANCA";
@@ -288,7 +288,7 @@ export default function Condominios() {
           </div>
           <button
             onClick={() => setMostrarFormCondominio((v) => !v)}
-            style={{ height: 38, padding: "0 18px", borderRadius: 9999, background: CORES.vermelho, color: "#fff", border: "none", fontSize: 12, fontWeight: 600, boxShadow: "0 8px 24px -6px rgba(255,59,59,0.45)" }}
+            style={{ height: 38, padding: "0 18px", borderRadius: 9999, background: STATUS.acao, color: "#fff", border: "none", fontSize: 12, fontWeight: 600 }}
           >
             {mostrarFormCondominio ? "Cancelar" : "+ Novo condomínio"}
           </button>
@@ -342,7 +342,7 @@ export default function Condominios() {
             <button
               onClick={criarCondominio}
               disabled={salvandoCondominio}
-              style={{ width: "100%", height: 38, borderRadius: 9999, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, boxShadow: "0 8px 24px -6px rgba(255,59,59,0.45)" }}
+              style={{ width: "100%", height: 38, borderRadius: 9999, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 600 }}
             >
               {salvandoCondominio ? "Criando..." : "Criar condomínio"}
             </button>
@@ -518,7 +518,7 @@ export default function Condominios() {
                 <button
                   onClick={criarLocal}
                   disabled={salvandoLocal}
-                  style={{ height: 38, padding: "0 16px", borderRadius: 9999, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, boxShadow: "0 8px 24px -6px rgba(255,59,59,0.45)" }}
+                  style={{ height: 38, padding: "0 16px", borderRadius: 9999, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 600 }}
                 >
                   {salvandoLocal ? "..." : "Criar"}
                 </button>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { useParams } from "react-router-dom";
 import logoUlrik from "../assets/ulrik-logo.png";
-import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
+import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, estiloBotaoAcao } from "../theme";
 import { LETRAS, apiProva, json, nota } from "../lib/escola";
 
 // ESCOLA ULRIK — prova pelo QR Code do condomínio (12/2026). Sem login:
@@ -236,11 +236,11 @@ export default function EscolaProva() {
               ← Anterior
             </button>
             {ultima ? (
-              <button type="button" disabled={ocupado} onClick={enviar} style={{ ...estiloBotaoPrimario, flex: 1.4, height: 48, opacity: ocupado ? 0.6 : 1 }}>
+              <button type="button" disabled={ocupado} onClick={enviar} style={{ ...estiloBotaoAcao, flex: 1.4, height: 48, opacity: ocupado ? 0.6 : 1 }}>
                 {ocupado ? "Enviando..." : "Enviar prova"}
               </button>
             ) : (
-              <button type="button" disabled={respostas[atual] < 0} onClick={() => setAtual((a) => a + 1)} style={{ ...estiloBotaoPrimario, flex: 1.4, height: 48, opacity: respostas[atual] < 0 ? 0.5 : 1 }}>
+              <button type="button" disabled={respostas[atual] < 0} onClick={() => setAtual((a) => a + 1)} style={{ ...estiloBotaoAcao, flex: 1.4, height: 48, opacity: respostas[atual] < 0 ? 0.5 : 1 }}>
                 Próxima →
               </button>
             )}
@@ -270,7 +270,7 @@ export default function EscolaProva() {
               <p style={{ margin: 0 }}>🕑 Não tem tempo limite. Leia com calma.</p>
             </div>
             {erro && <p style={{ color: "#f87171", fontSize: 13, margin: "0 0 10px" }}>{erro}</p>}
-            <button type="button" disabled={ocupado} onClick={comecar} style={{ ...estiloBotaoPrimario, width: "100%", height: 50, fontSize: 16, opacity: ocupado ? 0.6 : 1 }}>
+            <button type="button" disabled={ocupado} onClick={comecar} style={{ ...estiloBotaoAcao, width: "100%", height: 50, fontSize: 16, opacity: ocupado ? 0.6 : 1 }}>
               {ocupado ? "Preparando..." : "Começar a prova"}
             </button>
             <button type="button" onClick={() => { setEscolhido(null); setErro(null); }} style={{ background: "none", border: "none", color: CORES.textoSecundario, textDecoration: "underline", width: "100%", marginTop: 10, fontSize: 13, cursor: "pointer" }}>

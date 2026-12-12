@@ -230,7 +230,7 @@ export default function SolicitacaoForm() {
             maxLength={120}
             onChange={(e) => setNomeMorador(e.target.value)}
             placeholder="Nome completo"
-            className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50"
+            className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50"
           />
         </section>
 
@@ -243,7 +243,7 @@ export default function SolicitacaoForm() {
               maxLength={30}
               onChange={(e) => setBloco(e.target.value)}
               placeholder="Ex: A"
-              className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50"
+              className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50"
             />
           </div>
           <div>
@@ -254,7 +254,7 @@ export default function SolicitacaoForm() {
               maxLength={30}
               onChange={(e) => setApartamento(e.target.value)}
               placeholder="Ex: 302"
-              className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50"
+              className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50"
             />
           </div>
         </section>
@@ -270,7 +270,7 @@ export default function SolicitacaoForm() {
             maxLength={30}
             onChange={(e) => setTelefoneMorador(e.target.value)}
             placeholder="(11) 99999-9999"
-            className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50"
+            className="w-full h-10 rounded-lg border border-white/10 px-3 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50"
           />
         </section>
 
@@ -289,7 +289,7 @@ export default function SolicitacaoForm() {
               onBlur={() => setTimeout(() => setListaLocaisAberta(false), 150)}
               placeholder="Digite para pesquisar ou toque para ver a lista"
               autoComplete="off"
-              className={`w-full h-10 rounded-lg border px-3 pr-9 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50 ${
+              className={`w-full h-10 rounded-lg border px-3 pr-9 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50 ${
                 localId ? "border-emerald-500/50" : "border-white/10"
               }`}
             />
@@ -347,7 +347,7 @@ export default function SolicitacaoForm() {
                 onClick={() => setTipo(s)}
                 className={`h-10 rounded-lg text-sm font-medium border transition-colors ${
                   tipo === s
-                    ? "border-[#FF3B3B] bg-[#FF3B3B] text-white"
+                    ? "border-[#3B82F6] bg-[#2563EB] text-white"
                     : "border-white/10 text-white/70"
                 }`}
               >
@@ -364,7 +364,7 @@ export default function SolicitacaoForm() {
             onChange={(e) => setDescricao(e.target.value)}
             placeholder="Descreva o que está acontecendo"
             rows={4}
-            className="w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50 resize-none"
+            className="w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50 resize-none"
           />
         </section>
 
@@ -424,7 +424,7 @@ export default function SolicitacaoForm() {
           type="button"
           disabled={!podeEnviar}
           onClick={enviar}
-          className="w-full h-12 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
+          className="w-full h-12 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
           style={{ boxShadow: podeEnviar ? "0 12px 40px -6px rgba(255,59,59,0.45)" : "none" }}
         >
           {enviando ? "Enviando..." : "Enviar solicitação"}

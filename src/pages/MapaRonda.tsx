@@ -23,9 +23,9 @@ const MAX_FOTOS = 6;
 const cartao = "rounded-xl border border-white/10 bg-white/[0.03] p-4";
 const rotulo = "block text-sm font-medium text-white mb-1.5";
 const campo =
-  "w-full h-11 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60";
+  "w-full h-11 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60";
 const areaTexto =
-  "w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60";
+  "w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60";
 
 function SimNao({ valor, onMudar, rotuloPergunta }: { valor: boolean | null; onMudar: (v: boolean) => void; rotuloPergunta: string }) {
   return (
@@ -319,7 +319,7 @@ function FormAbrir({ aoAbrir }: { aoAbrir: () => void }) {
                   <button
                     type="button"
                     onClick={() => setCameraAberta(true)}
-                    className="rounded-lg bg-[#FF3B3B]/15 border border-[#FF3B3B]/50 text-white text-xs font-semibold"
+                    className="rounded-lg bg-[#2563EB]/15 border border-[#3B82F6]/50 text-white text-xs font-semibold"
                   >
                     📷 Câmera
                   </button>
@@ -359,7 +359,7 @@ function FormAbrir({ aoAbrir }: { aoAbrir: () => void }) {
         type="button"
         disabled={!pode}
         onClick={enviar}
-        className="w-full h-12 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
+        className="w-full h-12 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
       >
         {enviando ? "Abrindo..." : "Abrir mapa"}
       </button>
@@ -465,7 +465,7 @@ function FormEncerrar({ mapa, aoEncerrar }: { mapa: Mapa; aoEncerrar: () => void
         type="button"
         disabled={!pode}
         onClick={enviar}
-        className="w-full h-12 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
+        className="w-full h-12 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
       >
         {enviando ? "Encerrando..." : "Encerrar mapa"}
       </button>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import { authHeaders } from "../lib/api";
 import { mensagemErro } from "../lib/mapaRonda";
 import { BASE_POSTOS, apiPostos, dataBr, hojeBrasilia, moeda } from "../lib/postos";
@@ -262,7 +262,7 @@ export default function PostosFechamento() {
               disabled={baixando || !dados}
               onClick={baixar}
               className="h-10 px-4 rounded-full text-white text-sm font-semibold disabled:opacity-40 ml-auto"
-              style={{ background: CORES.vermelho }}
+              style={{ background: STATUS.acao }}
             >
               {baixando ? "Gerando..." : "⬇ Baixar Excel"}
             </button>

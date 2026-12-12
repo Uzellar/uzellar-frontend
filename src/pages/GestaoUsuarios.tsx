@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import { apiEstoque, SETOR_LABEL, type Setor, type UsuarioEstoque } from "../lib/estoque";
 import { apiLavacao, json as jsonLavacao } from "../lib/lavacao";
 import { apiRh, json as jsonRh } from "../lib/rh";
@@ -54,7 +54,7 @@ async function salvarAcessoLavacao(usuarioId: string, acesso: boolean) {
 function OpcaoLavacao({ valor, onChange }: { valor: boolean; onChange: (v: boolean) => void }) {
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#ddd", margin: "0 0 12px", cursor: "pointer" }}>
-      <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#FF3B3B" }} />
+      <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: STATUS.acao }} />
       Acesso à Lavação <span style={{ fontSize: 11, color: "#8a8a8a" }}>(menu Lavação, nos condomínios liberados acima)</span>
     </label>
   );
@@ -69,7 +69,7 @@ async function salvarAcessoRh(usuarioId: string, acesso: boolean) {
 function OpcaoRh({ valor, onChange }: { valor: boolean; onChange: (v: boolean) => void }) {
   return (
     <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#ddd", margin: "0 0 12px", cursor: "pointer" }}>
-      <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: "#FF3B3B" }} />
+      <input type="checkbox" checked={valor} onChange={(e) => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: STATUS.acao }} />
       Acesso ao Portal de RH <span style={{ fontSize: 11, color: "#8a8a8a" }}>(abrir vagas e acompanhar contratações)</span>
     </label>
   );
@@ -228,7 +228,7 @@ export default function GestaoUsuarios() {
           </div>
           <button
             onClick={() => setMostrarForm((v) => !v)}
-            style={{ height: 38, padding: "0 16px", borderRadius: 9999, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, boxShadow: "0 8px 24px -6px rgba(255,59,59,0.45)" }}
+            style={{ height: 38, padding: "0 16px", borderRadius: 9999, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 600 }}
           >
             {mostrarForm ? "Cancelar" : "+ Novo usuário"}
           </button>
@@ -326,7 +326,7 @@ export default function GestaoUsuarios() {
             <button
               onClick={criarUsuario}
               disabled={!podeSalvar || salvando}
-              style={{ width: "100%", height: 40, borderRadius: 8, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 500, opacity: podeSalvar ? 1 : 0.4 }}
+              style={{ width: "100%", height: 40, borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 500, opacity: podeSalvar ? 1 : 0.4 }}
             >
               {salvando ? "Criando..." : "Criar usuário"}
             </button>
@@ -613,7 +613,7 @@ function CartaoUsuario({
             <button
               onClick={salvar}
               disabled={!podeSalvar || ocupado}
-              style={{ height: 36, padding: "0 16px", borderRadius: 8, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 600, opacity: podeSalvar ? 1 : 0.4, cursor: "pointer" }}
+              style={{ height: 36, padding: "0 16px", borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 600, opacity: podeSalvar ? 1 : 0.4, cursor: "pointer" }}
             >
               {ocupado ? "Salvando..." : "Salvar alterações"}
             </button>

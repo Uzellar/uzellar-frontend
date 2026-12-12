@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 
 // Qualquer usuário logado troca a própria senha aqui — precisa
 // informar a senha atual (o backend confere antes de trocar).
@@ -98,7 +98,7 @@ export default function TrocarSenha() {
             <button
               onClick={salvar}
               disabled={!podeSalvar || salvando}
-              style={{ height: 40, borderRadius: 8, background: CORES.vermelho, color: "#fff", border: "none", fontSize: 13, fontWeight: 600, opacity: podeSalvar ? 1 : 0.4, cursor: podeSalvar ? "pointer" : "default", marginTop: 4 }}
+              style={{ height: 40, borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 600, opacity: podeSalvar ? 1 : 0.4, cursor: podeSalvar ? "pointer" : "default", marginTop: 4 }}
             >
               {salvando ? "Salvando..." : "Trocar senha"}
             </button>

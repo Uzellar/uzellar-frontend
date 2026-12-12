@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Legend } from "recharts";
 import NavAdmin from "../components/NavAdmin";
 import SeletorCondominio from "../components/SeletorCondominio";
-import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
+import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, estiloBotaoAcao } from "../theme";
 import { authHeaders } from "../lib/api";
 import {
   BASE_LAVACAO,
@@ -305,7 +305,7 @@ function JanelaProgramacao({
           <div style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.35)" }}>
             <p style={{ margin: "0 0 10px", fontSize: 13, color: "#fbbf24", fontWeight: 600 }}>⚠️ {aviso}</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" onClick={() => salvar(true)} disabled={salvando} style={{ ...estiloBotaoPrimario, padding: "8px 16px", fontSize: 13 }}>
+              <button type="button" onClick={() => salvar(true)} disabled={salvando} style={{ ...estiloBotaoAcao, padding: "8px 16px", fontSize: 13 }}>
                 Salvar mesmo assim
               </button>
               <button type="button" onClick={() => setAviso("")} style={{ ...estiloBotaoSecundario, padding: "8px 16px", fontSize: 13 }}>
@@ -321,7 +321,7 @@ function JanelaProgramacao({
             <button type="button" onClick={aoFechar} style={{ ...estiloBotaoSecundario, padding: "10px 18px", fontSize: 13 }}>
               Cancelar
             </button>
-            <button type="button" onClick={() => salvar(false)} disabled={salvando} style={{ ...estiloBotaoPrimario, padding: "10px 20px", fontSize: 13, opacity: faltando.length ? 0.55 : 1 }}>
+            <button type="button" onClick={() => salvar(false)} disabled={salvando} style={{ ...estiloBotaoAcao, padding: "10px 20px", fontSize: 13, opacity: faltando.length ? 0.55 : 1 }}>
               {salvando ? "Salvando..." : inicial ? "Salvar alterações" : "Salvar programação"}
             </button>
           </div>
@@ -370,7 +370,7 @@ function JanelaDetalhe({ id, aoFechar, aoEditar, aoMudar }: { id: string; aoFech
     </div>
   );
   const botao = (texto: string, onClick: () => void, primario = false) => (
-    <button type="button" onClick={onClick} disabled={ocupado} style={{ ...(primario ? estiloBotaoPrimario : estiloBotaoSecundario), padding: "8px 14px", fontSize: 13 }}>
+    <button type="button" onClick={onClick} disabled={ocupado} style={{ ...(primario ? estiloBotaoAcao : estiloBotaoSecundario), padding: "8px 14px", fontSize: 13 }}>
       {texto}
     </button>
   );
@@ -706,7 +706,7 @@ export default function Lavacao() {
                 </button>
               </div>
               <span style={{ flex: 1 }} />
-              <button type="button" onClick={() => setFormulario({ inicial: null })} style={{ ...estiloBotaoPrimario, padding: "10px 18px", fontSize: 13 }}>
+              <button type="button" onClick={() => setFormulario({ inicial: null })} style={{ ...estiloBotaoAcao, padding: "10px 18px", fontSize: 13 }}>
                 + Nova programação
               </button>
               <button

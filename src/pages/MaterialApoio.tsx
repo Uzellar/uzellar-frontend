@@ -14,7 +14,7 @@ const TAMANHO_MAXIMO = 50 * 1024 * 1024;
 const ACEITOS = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp,.gif,.mp4,.m4v,.mov,.webm";
 
 const campo =
-  "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60";
+  "h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60";
 
 interface Pasta {
   id: string;
@@ -89,7 +89,7 @@ function normalizar(texto: string) {
 
 function Selo({ texto }: { texto: string }) {
   return (
-    <span className="inline-block text-[10px] font-bold uppercase tracking-wide text-white bg-[#FF3B3B] rounded-full px-2 py-0.5 ml-2 align-middle">
+    <span className="inline-block text-[10px] font-bold uppercase tracking-wide text-white bg-[#2563EB] rounded-full px-2 py-0.5 ml-2 align-middle">
       {texto}
     </span>
   );
@@ -156,7 +156,7 @@ function FormPasta({
                   key={s.id}
                   type="button"
                   onClick={() => alternar(s.id)}
-                  className={`h-9 px-3 rounded-full text-sm border ${marcado ? "bg-[#FF3B3B]/15 border-[#FF3B3B]/60 text-white" : "border-white/10 text-white/70"}`}
+                  className={`h-9 px-3 rounded-full text-sm border ${marcado ? "bg-[#2563EB]/15 border-[#3B82F6]/60 text-white" : "border-white/10 text-white/70"}`}
                 >
                   {marcado ? "✓ " : ""}
                   {s.nome}
@@ -166,7 +166,7 @@ function FormPasta({
           </div>
         )}
         <div className="flex gap-2 mt-2">
-          <button type="button" disabled={salvando} onClick={salvar} className="h-10 px-5 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30">
+          <button type="button" disabled={salvando} onClick={salvar} className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30">
             {salvando ? "Salvando..." : "Salvar"}
           </button>
           <button type="button" onClick={aoCancelar} className="h-10 px-4 rounded-full border border-white/10 text-white/70 text-sm">
@@ -250,7 +250,7 @@ function EnvioArquivos({ pastaId, aoTerminar }: { pastaId: string; aoTerminar: (
           type="button"
           disabled={enviando}
           onClick={() => entrada.current?.click()}
-          className="h-10 px-5 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30"
+          className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
         >
           {enviando ? "Enviando..." : "⬆ Enviar arquivos"}
         </button>
@@ -269,7 +269,7 @@ function EnvioArquivos({ pastaId, aoTerminar }: { pastaId: string; aoTerminar: (
               </div>
               {!f.erro && (
                 <div className="h-1.5 rounded bg-white/10 mt-1">
-                  <div className="h-1.5 rounded bg-[#FF3B3B]" style={{ width: `${f.progresso}%` }} />
+                  <div className="h-1.5 rounded bg-[#2563EB]" style={{ width: `${f.progresso}%` }} />
                 </div>
               )}
             </div>
@@ -394,7 +394,7 @@ export default function MaterialApoio() {
                   </p>
                 </div>
                 {master && formulario === null && (
-                  <button type="button" onClick={() => setFormulario("nova")} className="h-10 px-5 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold">
+                  <button type="button" onClick={() => setFormulario("nova")} className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold">
                     + Nova pasta
                   </button>
                 )}

@@ -87,7 +87,7 @@ function FormularioSugestao() {
               key={t.valor}
               type="button"
               onClick={() => setTipo(t.valor)}
-              className={`h-12 rounded-xl text-sm border ${marcado ? "bg-[#FF3B3B]/15 border-[#FF3B3B]/60 text-white font-semibold" : "border-white/10 text-white/70"}`}
+              className={`h-12 rounded-xl text-sm border ${marcado ? "bg-[#2563EB]/15 border-[#3B82F6]/60 text-white font-semibold" : "border-white/10 text-white/70"}`}
             >
               {t.icone} {t.rotulo}
             </button>
@@ -100,7 +100,7 @@ function FormularioSugestao() {
         onChange={(e) => setTexto(e.target.value.slice(0, LIMITE))}
         rows={6}
         placeholder="Ex.: seria bom ter um botão para... / no dia a dia eu sinto falta de... / a tela X está difícil de usar porque..."
-        className="w-full rounded-lg bg-white/5 border border-white/10 p-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#FF3B3B]/60"
+        className="w-full rounded-lg bg-white/5 border border-white/10 p-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#3B82F6]/60"
       />
       <p className="text-xs text-white/40 text-right mt-1 mb-3">
         {texto.length}/{LIMITE}
@@ -110,7 +110,7 @@ function FormularioSugestao() {
         type="button"
         disabled={enviando}
         onClick={enviar}
-        className="w-full h-12 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30"
+        className="w-full h-12 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
       >
         {enviando ? "Enviando..." : "Enviar sugestão"}
       </button>

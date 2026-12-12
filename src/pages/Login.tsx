@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL, getToken, getPerfil, getSetor, setToken, setPerfil, setSetor, pegarRetorno } from "../lib/api";
 import logoUlrik from "../assets/ulrik-logo.png";
-import { CORES, FONTES, estiloCartaoVidro, estiloBotaoPrimario, estiloBotaoSecundario, estiloBadge } from "../theme";
+import { CORES, FONTES, estiloCartaoVidro, estiloBotaoSecundario, estiloBadge, estiloBotaoAcao } from "../theme";
 import BotaoTema from "../components/BotaoTema";
 import { linkSuporte } from "../lib/tema";
 
@@ -173,7 +173,7 @@ export default function Login() {
           <button
             onClick={entrar}
             disabled={entrando}
-            style={{ ...estiloBotaoPrimario, height: 48, fontSize: 14, marginTop: 10, opacity: entrando ? 0.7 : 1 }}
+            style={{ ...estiloBotaoAcao, height: 48, fontSize: 14, marginTop: 10, opacity: entrando ? 0.7 : 1 }}
           >
             {entrando ? "Entrando..." : "Entrar"}
           </button>

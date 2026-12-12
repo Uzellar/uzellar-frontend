@@ -239,7 +239,8 @@ interface UniformeInicio {
 
 async function painelEstoque(ind: Indicador[], pend: Pendencia[]) {
   const lista = await obter<UniformeInicio[]>(`${API_URL}/api/estoque/uniformes`);
-  const baixos = lista.filter((u) => u.ativo !== false && u.estoqueBaixo);
+  // Só conta uniformes com estoque mínimo cadastrado (mínimo 0 não é alerta).
+  const baixos = lista.filter((u) => u.ativo !== false && u.estoqueBaixo && u.estoqueMinimo > 0);
   const zerados = baixos.filter((u) => u.saldo <= 0);
   ind.push({
     id: "estoque",

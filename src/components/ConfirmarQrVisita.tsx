@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { STATUS } from "../theme";
 import jsQR from "jsqr";
 
 // Leitura do QR Code de visita ao CONCLUIR (12/11/2026): para terminar a
@@ -112,7 +113,7 @@ export default function ConfirmarQrVisita({
             <button
               type="button"
               onClick={() => setTentativa((n) => n + 1)}
-              style={{ height: 38, padding: "0 16px", borderRadius: 8, background: "#FF3B3B", color: "#fff", border: "none", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
+              style={{ height: 38, padding: "0 16px", borderRadius: 8, background: STATUS.acao, color: "#fff", border: "none", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
             >
               Tentar de novo
             </button>

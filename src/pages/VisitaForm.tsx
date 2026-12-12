@@ -107,7 +107,7 @@ function CampoOpcoes({
             type="button"
             onClick={() => onSelecionar(o)}
             className={`h-10 rounded-lg text-sm font-medium border transition-colors px-2 ${
-              valor === o ? "border-[#FF3B3B] bg-[#FF3B3B] text-white" : "border-white/10 text-white/70"
+              valor === o ? "border-[#3B82F6] bg-[#2563EB] text-white" : "border-white/10 text-white/70"
             }`}
           >
             {o}
@@ -128,7 +128,7 @@ function CampoTexto({ label, valor, onMudar }: { label: string; valor: string; o
         value={valor}
         onChange={(e) => onMudar(e.target.value)}
         rows={2}
-        className="w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#FF3B3B]/25 focus:border-[#FF3B3B]/50 resize-none"
+        className="w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50 resize-none"
       />
     </section>
   );
@@ -538,7 +538,7 @@ export default function VisitaForm() {
                     if (t !== "DIURNO") setAreasDiurno([]);
                   }}
                   className={`h-10 rounded-lg text-sm font-medium border transition-colors ${
-                    turno === t ? "border-[#FF3B3B] bg-[#FF3B3B] text-white" : "border-white/10 text-white/70"
+                    turno === t ? "border-[#3B82F6] bg-[#2563EB] text-white" : "border-white/10 text-white/70"
                   }`}
                 >
                   {t === "DIURNO" ? "Supervisão Diurna" : t === "NOTURNO" ? "Supervisão Noturna" : "Supervisão de Limpeza"}
@@ -560,7 +560,7 @@ export default function VisitaForm() {
                       type="button"
                       onClick={() => alternarArea(a)}
                       className={`h-10 rounded-lg text-sm font-medium border transition-colors flex items-center justify-center gap-2 ${
-                        marcada ? "border-[#FF3B3B] bg-[#FF3B3B] text-white" : "border-white/10 text-white/70"
+                        marcada ? "border-[#3B82F6] bg-[#2563EB] text-white" : "border-white/10 text-white/70"
                       }`}
                     >
                       <span>{marcada ? "✓" : "○"}</span>
@@ -582,7 +582,7 @@ export default function VisitaForm() {
             type="button"
             disabled={!podeIniciar}
             onClick={iniciarVisita}
-            className="w-full h-12 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-full h-12 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
             style={{ boxShadow: podeIniciar ? "0 12px 40px -6px rgba(255,59,59,0.45)" : "none" }}
           >
             {enviandoInicio ? "Iniciando..." : "Iniciar visita"}
@@ -686,7 +686,7 @@ export default function VisitaForm() {
               setErro(null);
               setLendoQrConclusao(true);
             }}
-            className="w-full h-12 rounded-full bg-[#FF3B3B] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-full h-12 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed"
             style={{ boxShadow: podeConcluir ? "0 12px 40px -6px rgba(255,59,59,0.45)" : "none" }}
           >
             {enviandoChecklist

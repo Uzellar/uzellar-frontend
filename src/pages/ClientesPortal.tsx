@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import NavAdmin from "../components/NavAdmin";
 import { API_URL, authHeaders } from "../lib/api";
-import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
+import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, estiloBotaoAcao } from "../theme";
 import { NOME_MODULO, apiPortal, corpo, dataHoraBr, type ClientePortal, type HistoricoCliente, type Modulos } from "../lib/portalCliente";
 
 // CLIENTES DO PORTAL (12/2026) — só Administrador Master.
@@ -196,7 +196,7 @@ function FormCliente({
 
       {erro && <p style={{ fontSize: 13, color: "#f87171", margin: "12px 0 0" }}>{erro}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-        <button type="button" disabled={salvando} onClick={() => onSalvar(f)} style={{ ...estiloBotaoPrimario, height: 42, padding: "0 22px", fontSize: 14, opacity: salvando ? 0.6 : 1 }}>
+        <button type="button" disabled={salvando} onClick={() => onSalvar(f)} style={{ ...estiloBotaoAcao, height: 42, padding: "0 22px", fontSize: 14, opacity: salvando ? 0.6 : 1 }}>
           {salvando ? "Salvando..." : novo ? "Criar acesso" : "Salvar alterações"}
         </button>
       </div>
@@ -335,11 +335,11 @@ function DetalheCliente({
           <textarea style={areaTexto} placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
             {cliente.ativo ? (
-              <button type="button" disabled={salvando} onClick={() => acao("suspender", { motivo: motivo.trim() || undefined }, "Acesso suspenso.")} style={{ ...estiloBotaoPrimario, background: "#dc2626", boxShadow: "none", height: 40, padding: "0 18px", fontSize: 13 }}>
+              <button type="button" disabled={salvando} onClick={() => acao("suspender", { motivo: motivo.trim() || undefined }, "Acesso suspenso.")} style={{ ...estiloBotaoAcao, background: "#dc2626", boxShadow: "none", height: 40, padding: "0 18px", fontSize: 13 }}>
                 🚫 Suspender acesso
               </button>
             ) : (
-              <button type="button" disabled={salvando} onClick={() => acao("reativar", { motivo: motivo.trim() || undefined }, "Acesso reativado.")} style={{ ...estiloBotaoPrimario, background: "#16a34a", boxShadow: "none", height: 40, padding: "0 18px", fontSize: 13 }}>
+              <button type="button" disabled={salvando} onClick={() => acao("reativar", { motivo: motivo.trim() || undefined }, "Acesso reativado.")} style={{ ...estiloBotaoAcao, background: "#16a34a", boxShadow: "none", height: 40, padding: "0 18px", fontSize: 13 }}>
                 ✅ Reativar acesso
               </button>
             )}
@@ -459,7 +459,7 @@ export default function ClientesPortal() {
           </p>
 
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
-            <button type="button" onClick={() => { setErroNovo(null); setNovo(true); }} style={{ ...estiloBotaoPrimario, height: 42, padding: "0 20px", fontSize: 14 }}>
+            <button type="button" onClick={() => { setErroNovo(null); setNovo(true); }} style={{ ...estiloBotaoAcao, height: 42, padding: "0 20px", fontSize: 14 }}>
               ＋ Novo cliente
             </button>
             <input style={{ ...campo, maxWidth: 360 }} placeholder="🔍 Buscar por nome, e-mail ou condomínio" value={busca} onChange={(e) => setBusca(e.target.value)} />

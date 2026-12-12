@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import { normalizarBusca } from "../components/SeletorCondominio";
 
 // Aba dedicada ao relatório do fluxo de LIMPEZA (reclamação do
@@ -163,7 +163,7 @@ export default function Relatorios() {
                         height: 34,
                         padding: "0 14px",
                         borderRadius: 8,
-                        background: CORES.vermelho,
+                        background: STATUS.acao,
                         color: "#fff",
                         border: "none",
                         fontSize: 12,
