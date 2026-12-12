@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import EstoquePagina, { Campo } from "../components/EstoquePagina";
+import AbasLinhaEstoque, { TEXTOS_LINHA, useLinhaEstoque, type LinhaEstoque } from "../components/AbasLinhaEstoque";
 import {
   apiEstoque,
   estiloAreaTexto,
@@ -30,12 +31,16 @@ export default function EstoqueUniformes() {
   const [soBaixo, setSoBaixo] = useState(false);
   const [verInativos, setVerInativos] = useState(false);
   const [editando, setEditando] = useState<Uniforme | "novo" | null>(null);
+  // Uniformes ou Materiais (12/2026) — mesmo cadastro, uma linha por vez.
+  const [linha, setLinha] = useLinhaEstoque();
+  const txt = TEXTOS_LINHA[linha];
+  const material = linha === "MATERIAL";
 
   const carregar = async () => {
     setErroCarga(null);
     try {
       const [u, f] = await Promise.all([
-        apiEstoque<Uniforme[]>("GET", `/uniformes${verInativos ? "?inativos=1" : ""}`),
+        apiEstoque<Uniforme[]>("GET", `/uniformes?linha=${linha}${verInativos ? "&inativos=1" : ""}`),
         apiEstoque<Fornecedor[]>("GET", "/fornecedores"),
       ]);
       setUniformes(u);
@@ -48,9 +53,11 @@ export default function EstoqueUniformes() {
   };
 
   useEffect(() => {
+    setCarregando(true);
+    setEditando(null);
     carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [verInativos]);
+  }, [verInativos, linha]);
 
   const filtrados = useMemo(() => {
     const termo = semAcento(busca.trim());
@@ -67,26 +74,31 @@ export default function EstoqueUniformes() {
 
   return (
     <EstoquePagina
-      titulo="Uniformes e saldo"
-      subtitulo="Cada uniforme tem um cadastro por tamanho. O saldo muda só com entradas e saídas."
+      titulo={material ? "Materiais e saldo" : "Uniformes e saldo"}
+      subtitulo={
+        material
+          ? "Produtos de limpeza, EPIs, ferramentas e outros. Cada material tem um cadastro por unidade/embalagem. O saldo muda só com entradas e saídas."
+          : "Cada uniforme tem um cadastro por tamanho. O saldo muda só com entradas e saídas."
+      }
       acoes={
         <button onClick={() => setEditando(editando === "novo" ? null : "novo")} style={{ ...estiloBotaoPrincipal, borderRadius: 9999 }}>
-          {editando === "novo" ? "Cancelar" : "+ Novo uniforme"}
+          {editando === "novo" ? "Cancelar" : `+ Novo ${txt.item}`}
         </button>
       }
     >
+      <AbasLinhaEstoque linha={linha} onChange={setLinha} />
       <div style={{ ...estiloGrade, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 16 }}>
         <Indicador rotulo="Itens cadastrados" valor={ativos.length} />
-        <Indicador rotulo="Peças em estoque" valor={totalPecas} />
+        <Indicador rotulo={material ? "Unidades em estoque" : "Peças em estoque"} valor={totalPecas} />
         <Indicador rotulo="Estoque baixo" valor={baixos} destaque={baixos > 0} />
       </div>
 
       {editando === "novo" && (
-        <FormUniforme fornecedores={fornecedores} existentes={uniformes} aoSalvar={async () => { setEditando(null); await carregar(); }} aoCancelar={() => setEditando(null)} />
+        <FormUniforme linha={linha} fornecedores={fornecedores} existentes={uniformes} aoSalvar={async () => { setEditando(null); await carregar(); }} aoCancelar={() => setEditando(null)} />
       )}
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "16px 0 12px" }}>
-        <input placeholder="Pesquisar uniforme, tipo, tamanho ou fornecedor" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ ...estiloCampo, flex: "1 1 240px", width: "auto" }} />
+        <input placeholder={material ? "Pesquisar material, tipo, embalagem ou fornecedor" : "Pesquisar uniforme, tipo, tamanho ou fornecedor"} value={busca} onChange={(e) => setBusca(e.target.value)} style={{ ...estiloCampo, flex: "1 1 240px", width: "auto" }} />
         <label style={{ fontSize: 12, color: "#aaa", display: "flex", gap: 6, alignItems: "center" }}>
           <input type="checkbox" checked={soBaixo} onChange={(e) => setSoBaixo(e.target.checked)} /> Só estoque baixo
         </label>
@@ -100,12 +112,12 @@ export default function EstoqueUniformes() {
       ) : erroCarga ? (
         <p style={{ fontSize: 13, color: "#f87171" }}>{erroCarga}</p>
       ) : filtrados.length === 0 ? (
-        <p style={{ fontSize: 13, color: "#8a8a8a" }}>{uniformes.length === 0 ? "Nenhum uniforme cadastrado ainda." : "Nenhum uniforme encontrado."}</p>
+        <p style={{ fontSize: 13, color: "#8a8a8a" }}>{uniformes.length === 0 ? `Nenhum ${txt.item} cadastrado ainda.` : `Nenhum ${txt.item} encontrado.`}</p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {filtrados.map((u) =>
             editando !== "novo" && editando?.id === u.id ? (
-              <FormUniforme key={u.id} uniforme={u} fornecedores={fornecedores} aoSalvar={async () => { setEditando(null); await carregar(); }} aoCancelar={() => setEditando(null)} />
+              <FormUniforme key={u.id} linha={linha} uniforme={u} fornecedores={fornecedores} aoSalvar={async () => { setEditando(null); await carregar(); }} aoCancelar={() => setEditando(null)} />
             ) : (
               <div key={u.id} style={{ ...estiloCartao, padding: "12px 16px", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", opacity: u.ativo ? 1 : 0.55 }}>
                 <div style={{ flex: "1 1 220px", minWidth: 0 }}>
@@ -167,12 +179,14 @@ function lerTamanhos(texto: string): { itens: TamanhoQtd[]; erro: string | null 
 }
 
 function FormUniforme({
+  linha,
   uniforme,
   fornecedores,
   existentes = [],
   aoSalvar,
   aoCancelar,
 }: {
+  linha: LinhaEstoque;
   uniforme?: Uniforme;
   fornecedores: Fornecedor[];
   existentes?: Uniforme[];
@@ -180,6 +194,8 @@ function FormUniforme({
   aoCancelar: () => void;
 }) {
   const novo = !uniforme;
+  const material = linha === "MATERIAL";
+  const txt = TEXTOS_LINHA[linha];
   const [nome, setNome] = useState(uniforme?.nome ?? "");
   const [tipo, setTipo] = useState(uniforme?.tipo ?? "");
   const [categoria, setCategoria] = useState(uniforme?.categoria ?? "");
@@ -201,13 +217,13 @@ function FormUniforme({
     if (!extra && novo) {
       if (!nome.trim() || !tipo.trim()) return setErro("Preencha nome e tipo.");
       if (tamanhosLidos.erro) return setErro(tamanhosLidos.erro);
-      if (tamanhosLidos.itens.length === 0) return setErro("Informe os tamanhos. Ex.: G 14, GG 05");
+      if (tamanhosLidos.itens.length === 0) return setErro(material ? "Informe a unidade/embalagem. Ex.: Galão 5 L 10" : "Informe os tamanhos. Ex.: G 14, GG 05");
       if (Number.isNaN(valorNum) || (valorNum !== undefined && valorNum < 0)) return setErro("Valor unitário inválido.");
       if (!Number.isInteger(minimoNum) || minimoNum < 0) return setErro("A quantidade mínima precisa ser um número inteiro.");
       const repetido = tamanhosLidos.itens.find((t) =>
         existentes.some((u) => u.nome.trim().toLowerCase() === nome.trim().toLowerCase() && u.tamanho.trim().toLowerCase() === t.tamanho.toLowerCase()),
       );
-      if (repetido) return setErro(`Já existe "${nome.trim()}" no tamanho ${repetido.tamanho}. Tire esse tamanho da lista (para somar quantidade, use Entradas).`);
+      if (repetido) return setErro(`Já existe "${nome.trim()}" ${material ? "em" : "no tamanho"} ${repetido.tamanho}. Tire ${material ? "essa embalagem" : "esse tamanho"} da lista (para somar quantidade, use Entradas).`);
       setSalvando(true);
       setErro(null);
       // Um cadastro por tamanho. Se algum falhar, os anteriores já ficaram
@@ -225,12 +241,13 @@ function FormUniforme({
             valorUnitario: valorNum,
             estoqueMinimo: minimoNum,
             saldoInicial: t.quantidade || undefined,
+            linha,
           });
           feitos.push(t.tamanho);
         } catch (e: any) {
           setErro(
             (feitos.length ? `Cadastrados: ${feitos.join(", ")}. ` : "") +
-              `Erro no tamanho ${t.tamanho}: ${e.message}` +
+              `Erro ${material ? "em" : "no tamanho"} ${t.tamanho}: ${e.message}` +
               (feitos.length ? " Tire da lista os tamanhos já cadastrados antes de tentar de novo." : ""),
           );
           if (feitos.length) setTamanhosTexto(tamanhosLidos.itens.filter((x) => !feitos.includes(x.tamanho)).map((x) => `${x.tamanho} ${x.quantidade}`).join(", "));
@@ -243,7 +260,7 @@ function FormUniforme({
       return;
     }
     if (!extra) {
-      if (!nome.trim() || !tipo.trim() || !tamanho.trim()) return setErro("Preencha nome, tipo e tamanho.");
+      if (!nome.trim() || !tipo.trim() || !tamanho.trim()) return setErro(`Preencha nome, tipo e ${txt.tamanho}.`);
       if (Number.isNaN(valorNum) || (valorNum !== undefined && valorNum < 0)) return setErro("Valor unitário inválido.");
       if (!Number.isInteger(minimoNum) || minimoNum < 0) return setErro("A quantidade mínima precisa ser um número inteiro.");
       if (saldoNum !== undefined && (!Number.isInteger(saldoNum) || saldoNum < 0)) return setErro("A quantidade inicial precisa ser um número inteiro.");
@@ -264,6 +281,7 @@ function FormUniforme({
           valorUnitario: valorNum,
           estoqueMinimo: minimoNum,
           saldoInicial: saldoNum,
+          linha,
         });
       } else {
         await apiEstoque("PATCH", `/uniformes/${uniforme!.id}`, {
@@ -286,22 +304,22 @@ function FormUniforme({
   };
 
   return (
-    <div style={{ ...estiloCartao, border: "1px solid rgba(255,59,59,0.25)", marginBottom: 8 }}>
-      <p style={{ fontSize: 14, fontWeight: 700, margin: "0 0 12px" }}>{novo ? "Novo uniforme" : `Editar ${uniforme!.nome} · ${uniforme!.tamanho}`}</p>
+    <div style={{ ...estiloCartao, border: "1px solid rgba(59,130,246,0.3)", marginBottom: 8 }}>
+      <p style={{ fontSize: 14, fontWeight: 700, margin: "0 0 12px" }}>{novo ? `Novo ${txt.item}` : `Editar ${uniforme!.nome} · ${uniforme!.tamanho}`}</p>
       <div style={estiloGrade}>
-        <Campo rotulo="Nome *"><input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Camisa operacional" style={estiloCampo} /></Campo>
-        <Campo rotulo="Tipo *"><input value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder="Ex.: Camisa, Calça, Jaqueta" style={estiloCampo} /></Campo>
+        <Campo rotulo="Nome *"><input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={material ? "Ex.: Desinfetante, Luva de látex" : "Ex.: Camisa operacional"} style={estiloCampo} /></Campo>
+        <Campo rotulo="Tipo *"><input value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder={material ? "Ex.: Produto de limpeza, EPI, Ferramenta" : "Ex.: Camisa, Calça, Jaqueta"} style={estiloCampo} /></Campo>
         {novo ? (
-          <Campo rotulo="Tamanhos e quantidades *">
+          <Campo rotulo={material ? "Unidade/embalagem e quantidade *" : "Tamanhos e quantidades *"}>
             <input
               value={tamanhosTexto}
               onChange={(e) => setTamanhosTexto(e.target.value)}
-              placeholder="Ex.: P 10, M 08, G 14, GG 05"
+              placeholder={material ? "Ex.: Galão 5 L 10, Frasco 1 L 24" : "Ex.: P 10, M 08, G 14, GG 05"}
               style={estiloCampo}
             />
           </Campo>
         ) : (
-          <Campo rotulo="Tamanho *"><input value={tamanho} onChange={(e) => setTamanho(e.target.value)} placeholder="Ex.: P, M, G, 42" style={estiloCampo} /></Campo>
+          <Campo rotulo={material ? "Unidade/embalagem *" : "Tamanho *"}><input value={tamanho} onChange={(e) => setTamanho(e.target.value)} placeholder={material ? "Ex.: Galão 5 L, Unidade, Par" : "Ex.: P, M, G, 42"} style={estiloCampo} /></Campo>
         )}
         <Campo rotulo="Categoria"><input value={categoria} onChange={(e) => setCategoria(e.target.value)} placeholder="Ex.: Portaria, Limpeza" style={estiloCampo} /></Campo>
         <Campo rotulo="Fornecedor">
@@ -325,7 +343,7 @@ function FormUniforme({
             <span style={{ color: "#fbbf24" }}>{tamanhosLidos.erro}</span>
           ) : (
             <>
-              Vai cadastrar {tamanhosLidos.itens.length} tamanho{tamanhosLidos.itens.length === 1 ? "" : "s"}:{" "}
+              Vai cadastrar {tamanhosLidos.itens.length} {material ? (tamanhosLidos.itens.length === 1 ? "embalagem" : "embalagens") : tamanhosLidos.itens.length === 1 ? "tamanho" : "tamanhos"}:{" "}
               <b style={{ color: "#fff" }}>{tamanhosLidos.itens.map((t) => `${t.tamanho} (${t.quantidade})`).join(" · ")}</b>.
               {" "}As quantidades ficam registradas como entrada ("Saldo inicial") no histórico.
             </>
@@ -335,7 +353,7 @@ function FormUniforme({
       {erro && <p style={{ fontSize: 12, color: "#f87171", margin: "10px 0 0" }}>{erro}</p>}
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         <button onClick={() => salvar()} disabled={salvando} style={{ ...estiloBotaoPrincipal, opacity: salvando ? 0.6 : 1 }}>
-          {salvando ? "Salvando..." : novo ? (tamanhosLidos.itens.length > 1 ? `Cadastrar ${tamanhosLidos.itens.length} tamanhos` : "Cadastrar uniforme") : "Salvar alterações"}
+          {salvando ? "Salvando..." : novo ? (tamanhosLidos.itens.length > 1 ? `Cadastrar ${tamanhosLidos.itens.length} ${material ? "embalagens" : "tamanhos"}` : `Cadastrar ${txt.item}`) : "Salvar alterações"}
         </button>
         <button onClick={aoCancelar} disabled={salvando} style={estiloBotaoPequeno}>Cancelar</button>
         <span style={{ flex: 1 }} />

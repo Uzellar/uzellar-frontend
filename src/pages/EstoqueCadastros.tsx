@@ -166,7 +166,7 @@ function Formulario({
   const opcoesCondominio = c?.condominio && !condominios.some((x) => x.id === c.condominio!.id) ? [c.condominio, ...condominios] : condominios;
 
   return (
-    <div style={{ ...estiloCartao, border: "1px solid rgba(255,59,59,0.25)", marginBottom: 8 }}>
+    <div style={{ ...estiloCartao, border: "1px solid rgba(59,130,246,0.3)", marginBottom: 8 }}>
       <div style={estiloGrade}>
         <Campo rotulo="Nome *"><input value={nome} onChange={(e) => setNome(e.target.value)} style={estiloCampo} /></Campo>
         {ehContrato ? (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import EstoquePagina, { Campo } from "../components/EstoquePagina";
 import SeletorUniforme from "../components/SeletorUniforme";
+import AbasLinhaEstoque, { TEXTOS_LINHA, useLinhaEstoque } from "../components/AbasLinhaEstoque";
 import {
   SETOR_LABEL,
   apiEstoque,
@@ -31,6 +32,10 @@ const OUTRA_PESSOA = "__outra__";
 
 export default function EstoqueMovimentar({ tipo }: { tipo: "ENTRADA" | "SAIDA" }) {
   const entrada = tipo === "ENTRADA";
+  // Uniformes ou Materiais (12/2026) — uma linha do estoque por vez.
+  const [linha, setLinha] = useLinhaEstoque();
+  const txt = TEXTOS_LINHA[linha];
+  const material = linha === "MATERIAL";
   const [uniformes, setUniformes] = useState<Uniforme[]>([]);
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
@@ -56,14 +61,19 @@ export default function EstoqueMovimentar({ tipo }: { tipo: "ENTRADA" | "SAIDA" 
   const [sucesso, setSucesso] = useState<string | null>(null);
 
   const carregarRecentes = async () => {
-    setRecentes(await apiEstoque<Movimentacao[]>("GET", `/movimentacoes?tipo=${tipo}&limite=20`));
+    setRecentes(await apiEstoque<Movimentacao[]>("GET", `/movimentacoes?tipo=${tipo}&limite=20&linha=${linha}`));
   };
 
   useEffect(() => {
+    setCarregando(true);
+    setErroCarga(null);
+    setUniformeId("");
+    setErro(null);
+    setSucesso(null);
     (async () => {
       try {
         const [u, f, c, us] = await Promise.all([
-          apiEstoque<Uniforme[]>("GET", "/uniformes"),
+          apiEstoque<Uniforme[]>("GET", `/uniformes?linha=${linha}`),
           entrada ? apiEstoque<Fornecedor[]>("GET", "/fornecedores") : Promise.resolve([]),
           entrada ? Promise.resolve([]) : apiEstoque<Contrato[]>("GET", "/contratos"),
           entrada ? Promise.resolve([]) : apiEstoque<UsuarioEstoque[]>("GET", "/usuarios"),
@@ -80,7 +90,7 @@ export default function EstoqueMovimentar({ tipo }: { tipo: "ENTRADA" | "SAIDA" 
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo]);
+  }, [tipo, linha]);
 
   const uniforme = uniformes.find((u) => u.id === uniformeId);
   const contrato = contratos.find((c) => c.id === contratoId);
@@ -111,7 +121,7 @@ export default function EstoqueMovimentar({ tipo }: { tipo: "ENTRADA" | "SAIDA" 
     setErro(null);
     setSucesso(null);
     const qtd = lerNumero(quantidade);
-    if (!uniformeId) return setErro("Escolha o uniforme.");
+    if (!uniformeId) return setErro(`Escolha o ${txt.item}.`);
     if (!qtd || !Number.isInteger(qtd) || qtd <= 0) return setErro("Informe uma quantidade inteira maior que zero.");
     if (!entrada && uniforme && qtd > uniforme.saldo) return setErro(`Estoque insuficiente: saldo atual ${uniforme.saldo}.`);
     const valorNum = lerNumero(valor);
@@ -161,21 +171,24 @@ export default function EstoqueMovimentar({ tipo }: { tipo: "ENTRADA" | "SAIDA" 
       titulo={entrada ? "Entradas" : "Saídas"}
       subtitulo={
         entrada
-          ? "Registre os uniformes recebidos (compra, nota fiscal, fornecedor). O saldo é atualizado na hora."
-          : "Registre os uniformes retirados para um contrato. O estoque nunca fica negativo."
+          ? `Registre os ${txt.itens} recebidos (compra, nota fiscal, fornecedor). O saldo é atualizado na hora.`
+          : `Registre os ${txt.itens} retirados para um contrato. O estoque nunca fica negativo.`
       }
     >
+      <AbasLinhaEstoque linha={linha} onChange={setLinha} />
       {carregando ? (
         <p style={{ fontSize: 13, color: "#8a8a8a" }}>Carregando...</p>
       ) : erroCarga ? (
         <p style={{ fontSize: 13, color: "#f87171" }}>{erroCarga}</p>
       ) : uniformes.length === 0 ? (
-        <p style={{ fontSize: 13, color: "#8a8a8a" }}>Cadastre os uniformes primeiro, em "Uniformes e saldo".</p>
+        <p style={{ fontSize: 13, color: "#8a8a8a" }}>
+          {material ? 'Cadastre os materiais primeiro, em "Estoque" → aba Materiais.' : 'Cadastre os uniformes primeiro, em "Uniformes e saldo".'}
+        </p>
       ) : (
         <>
           <div style={estiloCartao}>
             <div style={estiloGrade}>
-              <SeletorUniforme rotulo="Uniforme e tamanho *" uniformes={uniformes} valor={uniformeId} onChange={escolherUniforme} />
+              <SeletorUniforme rotulo={material ? "Material e embalagem *" : "Uniforme e tamanho *"} uniformes={uniformes} valor={uniformeId} onChange={escolherUniforme} material={material} />
               <Campo rotulo={entrada ? "Quantidade recebida *" : "Quantidade retirada *"}>
                 <input value={quantidade} onChange={(e) => setQuantidade(e.target.value)} inputMode="numeric" placeholder="0" style={estiloCampo} />
               </Campo>

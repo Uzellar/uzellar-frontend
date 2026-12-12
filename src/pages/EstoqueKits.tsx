@@ -129,8 +129,8 @@ export default function EstoqueKits() {
                       cursor: "pointer",
                       fontSize: 13,
                       fontWeight: 600,
-                      border: ativo ? "1px solid #FF3B3B" : "1px solid rgba(255,255,255,0.1)",
-                      background: ativo ? "rgba(255,59,59,0.15)" : "rgba(255,255,255,0.03)",
+                      border: ativo ? "1px solid #3B82F6" : "1px solid rgba(255,255,255,0.1)",
+                      background: ativo ? "rgba(37,99,235,0.18)" : "rgba(255,255,255,0.03)",
                       color: "#fff",
                     }}
                   >
