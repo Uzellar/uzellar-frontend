@@ -280,7 +280,7 @@ export default function EstoqueRequisicaoDetalhe() {
                       executar(() => apiEstoque("POST", `/requisicoes/${r.id}/cancelar`, { motivo: motivo.trim() }), "Requisição cancelada.");
                     }}
                     disabled={ocupado}
-                    style={{ ...estiloBotaoPrincipal, height: 34 }}
+                    style={{ ...estiloBotaoPrincipal, height: 34, background: "#FF3B3B" }}
                   >
                     Confirmar cancelamento
                   </button>

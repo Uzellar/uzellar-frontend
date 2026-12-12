@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import EstoquePagina, { Campo } from "../components/EstoquePagina";
+import AbasLinhaEstoque, { TEXTOS_LINHA, useLinhaEstoque, type LinhaEstoque } from "../components/AbasLinhaEstoque";
 import { ehAdminMaster } from "../lib/api";
 import {
   COR_TIPO,
@@ -47,12 +48,15 @@ export default function EstoqueHistorico() {
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  // Uniformes ou Materiais (12/2026) — o histórico mostra uma linha por vez.
+  const [linha, setLinha] = useLinhaEstoque();
+  const txt = TEXTOS_LINHA[linha];
 
-  const buscar = async (f: Filtros) => {
+  const buscar = async (f: Filtros, l: LinhaEstoque = linha) => {
     setCarregando(true);
     setErro(null);
     try {
-      const params = new URLSearchParams({ limite: "500" });
+      const params = new URLSearchParams({ limite: "500", linha: l });
       for (const [k, v] of Object.entries(f)) if (v) params.set(k, v);
       setMovs(await apiEstoque<Movimentacao[]>("GET", `/movimentacoes?${params.toString()}`));
     } catch (e: any) {
@@ -64,18 +68,28 @@ export default function EstoqueHistorico() {
 
   useEffect(() => {
     Promise.all([
-      apiEstoque<Uniforme[]>("GET", "/uniformes?inativos=1"),
       apiEstoque<Contrato[]>("GET", "/contratos?inativos=1"),
       apiEstoque<Fornecedor[]>("GET", "/fornecedores?inativos=1"),
     ])
-      .then(([u, c, f]) => {
-        setUniformes(u);
+      .then(([c, f]) => {
         setContratos(c);
         setFornecedores(f);
       })
       .catch(() => {});
-    buscar(VAZIO);
   }, []);
+
+  // Troca de aba: lista de itens da linha e histórico dela, mantendo os
+  // outros filtros (o item escolhido é de uma linha só, então sai).
+  useEffect(() => {
+    setUniformes([]);
+    apiEstoque<Uniforme[]>("GET", `/uniformes?inativos=1&linha=${linha}`)
+      .then(setUniformes)
+      .catch(() => {});
+    const f = { ...filtros, uniformeId: "" };
+    setFiltros(f);
+    buscar(f, linha);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linha]);
 
   const mudar = (campo: keyof Filtros, valor: string) => setFiltros((f) => ({ ...f, [campo]: valor }));
 
@@ -85,6 +99,7 @@ export default function EstoqueHistorico() {
 
   return (
     <EstoquePagina titulo="Histórico de movimentações" subtitulo="Todas as entradas, saídas e estornos, com data, horário e quem registrou.">
+      <AbasLinhaEstoque linha={linha} onChange={setLinha} />
       <div style={estiloCartao}>
         <div style={estiloGrade}>
           <Campo rotulo="Tipo">
@@ -95,7 +110,7 @@ export default function EstoqueHistorico() {
               <option value="ESTORNO">Estornos</option>
             </select>
           </Campo>
-          <Campo rotulo="Uniforme">
+          <Campo rotulo={linha === "MATERIAL" ? "Material" : "Uniforme"}>
             <select value={filtros.uniformeId} onChange={(e) => mudar("uniformeId", e.target.value)} style={estiloCampo}>
               <option value="">Todos</option>
               {uniformes.map((u) => <option key={u.id} value={u.id}>{nomeUniforme(u)}</option>)}
@@ -135,7 +150,7 @@ export default function EstoqueHistorico() {
 
       {!carregando && !erro && (
         <p style={{ fontSize: 12, color: "#8a8a8a", margin: "14px 0 10px" }}>
-          {movs.length} movimentação(ões){movs.length === 500 ? " (mostrando as 500 mais recentes)" : ""} · entradas: <b style={{ color: "#fff" }}>{totalEntradas}</b> peças · saídas: <b style={{ color: "#fff" }}>{totalSaidas}</b> peças
+          {movs.length} movimentação(ões){movs.length === 500 ? " (mostrando as 500 mais recentes)" : ""} · entradas: <b style={{ color: "#fff" }}>{totalEntradas}</b> {txt.unidades} · saídas: <b style={{ color: "#fff" }}>{totalSaidas}</b> {txt.unidades}
           {totalEstornos > 0 && <> · estornos: <b style={{ color: "#fff" }}>{totalEstornos}</b></>}
         </p>
       )}
@@ -149,7 +164,7 @@ export default function EstoqueHistorico() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {movs.map((m) => (
-            <LinhaMovimentacao key={m.id} mov={m} podeEstornar={master} aoEstornar={() => buscar(filtros)} />
+            <LinhaMovimentacao key={m.id} mov={m} unidades={txt.unidades} podeEstornar={master} aoEstornar={() => buscar(filtros)} />
           ))}
         </div>
       )}
@@ -157,7 +172,7 @@ export default function EstoqueHistorico() {
   );
 }
 
-function LinhaMovimentacao({ mov: m, podeEstornar, aoEstornar }: { mov: Movimentacao; podeEstornar: boolean; aoEstornar: () => void }) {
+function LinhaMovimentacao({ mov: m, unidades, podeEstornar, aoEstornar }: { mov: Movimentacao; unidades: string; podeEstornar: boolean; aoEstornar: () => void }) {
   const [abrindo, setAbrindo] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -208,12 +223,12 @@ function LinhaMovimentacao({ mov: m, podeEstornar, aoEstornar }: { mov: Moviment
             onChange={(e) => setMotivo(e.target.value)}
             style={{ ...estiloCampo, flex: "1 1 240px", width: "auto" }}
           />
-          <button onClick={estornar} disabled={!motivo.trim() || salvando} style={{ ...estiloBotaoPrincipal, opacity: motivo.trim() && !salvando ? 1 : 0.5 }}>
+          <button onClick={estornar} disabled={!motivo.trim() || salvando} style={{ ...estiloBotaoPrincipal, background: "#FF3B3B", opacity: motivo.trim() && !salvando ? 1 : 0.5 }}>
             {salvando ? "Estornando..." : "Confirmar estorno"}
           </button>
           <button onClick={() => { setAbrindo(false); setMotivo(""); setErro(null); }} disabled={salvando} style={estiloBotaoPequeno}>Cancelar</button>
           <p style={{ width: "100%", fontSize: 11, color: "#8a8a8a", margin: 0 }}>
-            {m.tipo === "ENTRADA" ? `Vai retirar ${m.quantidade} peça(s) do saldo.` : `Vai devolver ${m.quantidade} peça(s) ao saldo.`} A movimentação original continua no histórico.
+            {m.tipo === "ENTRADA" ? `Vai retirar ${m.quantidade} ${unidades === "peças" ? "peça(s)" : "unidade(s)"} do saldo.` : `Vai devolver ${m.quantidade} ${unidades === "peças" ? "peça(s)" : "unidade(s)"} ao saldo.`} A movimentação original continua no histórico.
           </p>
           {erro && <p style={{ width: "100%", fontSize: 12, color: "#f87171", margin: 0 }}>{erro}</p>}
         </div>

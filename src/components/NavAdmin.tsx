@@ -41,6 +41,7 @@ const GRUPOS_ADMIN: Grupo[] = [
       { rota: "/registrar-visita", rotulo: "Registrar visita" },
       { rota: "/visitas-operacionais", rotulo: "Visita da supervisão" },
       { rota: "/dashboard-supervisao", rotulo: "Dashboard de supervisão" },
+      { rota: "/pendencias-supervisores", rotulo: "Pendências dos supervisores" },
       { rota: "/mapa-ronda", rotulo: "Mapa de ronda" },
       { rota: "/mapas-ronda", rotulo: "Controle de mapas de ronda" },
       { rota: "/rotas", rotulo: "Condomínios e rotas" },
@@ -60,7 +61,7 @@ const GRUPOS_ADMIN: Grupo[] = [
     itens: [
       { rota: "/estoque/dashboard", rotulo: "Dashboard do estoque" },
       { rota: "/estoque/requisicoes", rotulo: "Requisições" },
-      { rota: "/estoque/uniformes", rotulo: "Uniformes e saldo" },
+      { rota: "/estoque/uniformes", rotulo: "Uniformes, materiais e saldo" },
       { rota: "/estoque/entradas", rotulo: "Entradas" },
       { rota: "/estoque/saidas", rotulo: "Saídas" },
       { rota: "/estoque/historico", rotulo: "Histórico de movimentações" },

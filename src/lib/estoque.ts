@@ -159,7 +159,9 @@ export const estiloBotaoPrincipal: CSSProperties = {
   height: 38,
   padding: "0 16px",
   borderRadius: 8,
-  background: "#FF3B3B",
+  // Azul = ação (padrão de cores da modernização, 12/2026). Ações que
+  // desfazem algo (estorno, cancelamento) continuam em vermelho na tela.
+  background: "#2563EB",
   color: "#fff",
   border: "none",
   fontSize: 13,

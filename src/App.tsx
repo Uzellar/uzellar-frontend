@@ -29,6 +29,7 @@ import MapaRonda from "./pages/MapaRonda";
 import MaterialApoio from "./pages/MaterialApoio";
 import Sugestoes from "./pages/Sugestoes";
 import MapasRondaAdmin from "./pages/MapasRondaAdmin";
+import PendenciasSupervisores from "./pages/PendenciasSupervisores";
 import Veiculos from "./pages/Veiculos";
 import LocalizacaoEquipe from "./pages/LocalizacaoEquipe";
 import ConfirmacaoPosto from "./pages/ConfirmacaoPosto";
@@ -311,6 +312,15 @@ export default function App() {
           element={
             <RotaAdminMaster>
               <MapasRondaAdmin />
+            </RotaAdminMaster>
+          }
+        />
+        {/* Pendências dos supervisores (12/2026) — só Administrador Master */}
+        <Route
+          path="/pendencias-supervisores"
+          element={
+            <RotaAdminMaster>
+              <PendenciasSupervisores />
             </RotaAdminMaster>
           }
         />

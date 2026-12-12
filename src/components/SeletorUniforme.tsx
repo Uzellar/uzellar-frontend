@@ -14,11 +14,14 @@ export default function SeletorUniforme({
   uniformes,
   valor,
   onChange,
+  material = false,
 }: {
   rotulo: string;
   uniformes: Uniforme[];
   valor: string;
   onChange: (id: string) => void;
+  // Estoque de materiais (12/2026): só muda os textos.
+  material?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState("");
@@ -125,7 +128,7 @@ export default function SeletorUniforme({
                   }
                   if (e.key === "Escape") setAberto(false);
                 }}
-                placeholder="🔍 Pesquisar uniforme ou tamanho..."
+                placeholder={material ? "🔍 Pesquisar material ou embalagem..." : "🔍 Pesquisar uniforme ou tamanho..."}
                 style={{
                   width: "100%",
                   height: 34,
@@ -144,7 +147,7 @@ export default function SeletorUniforme({
             <div style={{ maxHeight: 300, overflowY: "auto" }}>
               {filtrados.length === 0 ? (
                 <p style={{ fontSize: 12, color: CORES.textoSecundario, padding: "10px 14px", margin: 0 }}>
-                  Nenhum uniforme encontrado.
+                  {material ? "Nenhum material encontrado." : "Nenhum uniforme encontrado."}
                 </p>
               ) : (
                 filtrados.map(([nome, itens]) => (
