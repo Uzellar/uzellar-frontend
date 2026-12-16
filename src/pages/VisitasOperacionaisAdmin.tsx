@@ -33,7 +33,11 @@ interface PerguntaChecklist {
   tipoResposta: TipoRespostaChecklist;
   opcoes: string[] | null;
   ativa: boolean;
+  exigeMotivoNao?: boolean;
 }
+
+// "Pedir motivo se Não" só faz sentido em múltipla escolha que tem "Não".
+const temOpcaoNao = (opcoes: string[] | null | undefined) => (opcoes ?? []).some((o) => o.trim() === "Não");
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -71,6 +75,7 @@ export default function VisitasOperacionaisAdmin() {
   const [novoTexto, setNovoTexto] = useState("");
   const [novoTipoResposta, setNovoTipoResposta] = useState<TipoRespostaChecklist>("OPCOES");
   const [novasOpcoes, setNovasOpcoes] = useState("");
+  const [novoExigeMotivoNao, setNovoExigeMotivoNao] = useState(false);
   const [salvandoPergunta, setSalvandoPergunta] = useState(false);
   const [erroPergunta, setErroPergunta] = useState<string | null>(null);
 
@@ -129,6 +134,8 @@ export default function VisitasOperacionaisAdmin() {
           texto: novoTexto.trim(),
           tipoResposta: novoTipoResposta,
           opcoes: novoTipoResposta === "OPCOES" ? novasOpcoes.split(",").map((o) => o.trim()).filter(Boolean) : undefined,
+          exigeMotivoNao:
+            novoTipoResposta === "OPCOES" && novoExigeMotivoNao && temOpcaoNao(novasOpcoes.split(",").map((o) => o.trim())),
         }),
       });
       if (!resposta.ok) {
@@ -138,6 +145,7 @@ export default function VisitasOperacionaisAdmin() {
       }
       setNovoTexto("");
       setNovasOpcoes("");
+      setNovoExigeMotivoNao(false);
       await carregarPerguntas(condominioSelecionado, tipoChecklist);
     } finally {
       setSalvandoPergunta(false);
@@ -150,6 +158,16 @@ export default function VisitasOperacionaisAdmin() {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ ativa: !pergunta.ativa }),
+    });
+    await carregarPerguntas(condominioSelecionado, tipoChecklist);
+  };
+
+  const alternarMotivoNao = async (pergunta: PerguntaChecklist) => {
+    if (!condominioSelecionado) return;
+    await fetch(`${API_URL}/api/checklist/${pergunta.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ exigeMotivoNao: !pergunta.exigeMotivoNao }),
     });
     await carregarPerguntas(condominioSelecionado, tipoChecklist);
   };
@@ -362,9 +380,19 @@ export default function VisitasOperacionaisAdmin() {
                           <p style={{ fontSize: 13, color: "#fff", margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.texto}</p>
                           <p style={{ fontSize: 11, color: "#666", margin: "2px 0 0" }}>
                             {p.tipoResposta === "OPCOES" ? `Opções: ${(p.opcoes ?? []).join(", ")}` : "Texto livre"}
+                            {p.exigeMotivoNao && <span style={{ color: "#fbbf24" }}> · pede motivo se "Não"</span>}
                           </p>
                         </div>
                         <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                          {p.tipoResposta === "OPCOES" && temOpcaoNao(p.opcoes) && (
+                            <button
+                              onClick={() => alternarMotivoNao(p)}
+                              title='Pedir motivo quando a resposta for "Não"'
+                              style={{ fontSize: 11, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "transparent", color: p.exigeMotivoNao ? "#fbbf24" : "#ccc", cursor: "pointer" }}
+                            >
+                              {p.exigeMotivoNao ? "Não pedir motivo" : "Pedir motivo se Não"}
+                            </button>
+                          )}
                           <button
                             onClick={() => alternarAtiva(p)}
                             style={{ fontSize: 11, padding: "4px 10px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "transparent", color: "#ccc", cursor: "pointer" }}
@@ -414,6 +442,12 @@ export default function VisitasOperacionaisAdmin() {
                       onChange={(e) => setNovasOpcoes(e.target.value)}
                       style={{ width: "100%", height: 36, borderRadius: 8, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#fff", padding: "0 10px", fontSize: 13, marginBottom: 8, boxSizing: "border-box" }}
                     />
+                  )}
+                  {novoTipoResposta === "OPCOES" && temOpcaoNao(novasOpcoes.split(",").map((o) => o.trim())) && (
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#ccc", marginBottom: 8, cursor: "pointer" }}>
+                      <input type="checkbox" checked={novoExigeMotivoNao} onChange={(e) => setNovoExigeMotivoNao(e.target.checked)} />
+                      Pedir motivo se a resposta for "Não" (obrigatório)
+                    </label>
                   )}
                   <button
                     onClick={criarPergunta}

@@ -84,7 +84,14 @@ interface Pergunta {
   tipoResposta: TipoResposta;
   opcoes: string[] | null;
   tipoChecklist?: TipoChecklist;
+  // 16/12/2026: se marcar "Não", o supervisor precisa escrever o motivo.
+  exigeMotivoNao?: boolean;
 }
+
+// O motivo fica guardado junto das respostas (chave própria), então
+// também entra no rascunho salvo no celular.
+const chaveMotivo = (perguntaId: string) => `${perguntaId}__motivo`;
+const precisaMotivo = (p: Pergunta, valor: string | undefined) => !!p.exigeMotivoNao && valor === "Não";
 
 function CampoOpcoes({
   label,
@@ -363,7 +370,16 @@ export default function VisitaForm() {
         return lista.map((p) => ({ ...p, tipoChecklist: tipo }));
       }),
     );
-    return listas.flat();
+    // Pergunta com motivo repetida em Portaria e Zeladoria (ex.: "Entrou em
+    // contato com o Síndico?") aparece uma vez só na visita diurna.
+    const vistas = new Set<string>();
+    return listas.flat().filter((p) => {
+      if (!p.exigeMotivoNao) return true;
+      const chave = p.texto.trim().toLowerCase();
+      if (vistas.has(chave)) return false;
+      vistas.add(chave);
+      return true;
+    });
   };
 
   const iniciarVisita = async () => {
@@ -415,7 +431,7 @@ export default function VisitaForm() {
   // as de texto livre são sempre opcionais (mesmo comportamento de antes).
   const checklistCompleto = perguntas
     .filter((p) => p.tipoResposta === "OPCOES")
-    .every((p) => !!respostas[p.id]);
+    .every((p) => !!respostas[p.id] && (!precisaMotivo(p, respostas[p.id]) || !!respostas[chaveMotivo(p.id)]?.trim()));
 
   // 13/11/2026: a visita precisa durar pelo menos 15 minutos para poder
   // ser concluída (o servidor também confere, com o horário dele).
@@ -440,7 +456,9 @@ export default function VisitaForm() {
         .map((p) => ({
           perguntaId: p.id,
           texto: p.texto,
-          resposta: respostas[p.id],
+          resposta: precisaMotivo(p, respostas[p.id])
+            ? `Não — Motivo: ${(respostas[chaveMotivo(p.id)] ?? "").trim()}`
+            : respostas[p.id],
           // Só na visita diurna — separa Portaria de Zeladoria no relatório.
           ...(turno === "DIURNO" && p.tipoChecklist ? { secao: TITULO_SECAO[p.tipoChecklist] } : {}),
         }));
@@ -639,12 +657,29 @@ export default function VisitaForm() {
                     </h2>
                   )}
                   {p.tipoResposta === "OPCOES" ? (
-                    <CampoOpcoes
-                      label={p.texto}
-                      opcoes={p.opcoes ?? []}
-                      valor={respostas[p.id] ?? ""}
-                      onSelecionar={(v) => definirResposta(p.id, v)}
-                    />
+                    <div className="space-y-3">
+                      <CampoOpcoes
+                        label={p.texto}
+                        opcoes={p.opcoes ?? []}
+                        valor={respostas[p.id] ?? ""}
+                        onSelecionar={(v) => definirResposta(p.id, v)}
+                      />
+                      {precisaMotivo(p, respostas[p.id]) && (
+                        <section>
+                          <label className="text-sm font-medium text-white block mb-2">
+                            Motivo <span className="text-amber-300 font-normal">(obrigatório)</span>
+                          </label>
+                          <textarea
+                            value={respostas[chaveMotivo(p.id)] ?? ""}
+                            onChange={(e) => definirResposta(chaveMotivo(p.id), e.target.value)}
+                            rows={2}
+                            maxLength={500}
+                            placeholder="Informe o motivo"
+                            className="w-full rounded-lg border border-amber-300/40 px-3 py-2 text-sm text-white bg-white/5 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/25 focus:border-[#3B82F6]/50 resize-none"
+                          />
+                        </section>
+                      )}
+                    </div>
                   ) : (
                     <CampoTexto label={p.texto} valor={respostas[p.id] ?? ""} onMudar={(v) => definirResposta(p.id, v)} />
                   )}
