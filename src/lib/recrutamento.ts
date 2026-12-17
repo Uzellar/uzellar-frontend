@@ -218,6 +218,23 @@ export interface ItemAgenda {
   candidatoNome: string | null;
   concluido: boolean;
   criadoPorNome: string | null;
+  // Google Meet (12/2026)
+  candidatoEmail?: string | null;
+  cargo?: string | null;
+  online?: boolean;
+  duracaoMin?: number;
+  cancelado?: boolean;
+  meetLink?: string | null;
+  googleErro?: string | null;
+  conviteEmail?: string | null;
+  conviteEnviadoEm?: string | null;
+}
+
+export interface StatusGoogle {
+  configurado: boolean;
+  conectado: boolean;
+  email: string | null;
+  conectados: string[];
 }
 
 export interface ResumoAgenda {
