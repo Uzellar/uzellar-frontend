@@ -1900,7 +1900,7 @@ export default function Recrutamento() {
           </button>
         </div>
       </div>
-      <div className="note">Os números se atualizam sozinhos a cada movimento no funil e mudança de status de contato. A semana vai de segunda a domingo; cada colaborador conta o que ele mesmo fez.</div>
+      <div className="note">Os números se atualizam sozinhos a cada movimento no funil e mudança de status de contato. A semana vai de quarta a terça (fecha na terça, dia do relatório para os supervisores); cada colaborador conta o que ele mesmo fez.</div>
       <div className="panel scroll">{tabSem()}</div>
       <div className="panel scroll">
         <h2>Últimas 6 semanas (departamento)</h2>
