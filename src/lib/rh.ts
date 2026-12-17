@@ -7,7 +7,11 @@ import { API_URL, authHeaders, ehAdminMaster, getToken, perfilEstaEm } from "./a
 export type StatusVaga = "AGUARDANDO_APROVACAO" | "ABERTA" | "EM_TRIAGEM" | "CONTRATADO" | "AGUARDANDO_CONFIRMACAO" | "CONCLUIDA" | "CANCELADA" | "RECUSADA";
 export type TipoVaga = "SUBSTITUICAO" | "AUMENTO_QUADRO" | "NOVA_VAGA";
 
+import type { Sla } from "../components/SlaSelo";
+
 export interface Vaga {
+  sla?: Sla | null;
+  importada?: boolean;
   id: string;
   numero: number;
   postoId: string;

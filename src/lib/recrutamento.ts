@@ -22,7 +22,10 @@ export interface OpcoesRecrutamento {
   diasParado: number;
 }
 
+import type { Sla } from "../components/SlaSelo";
+
 export interface VagaRecrutamento {
+  sla?: Sla | null;
   id: string;
   numero: number;
   postoNome: string;
@@ -58,7 +61,7 @@ export interface CandidatoLista {
   email: string | null;
   origem: string | null;
   vagaId: string;
-  vaga: { numero: number; postoNome: string; funcao: string; status: string } | null;
+  vaga: { numero: number; postoNome: string; funcao: string; status: string; sla?: Sla | null } | null;
   etapa: Etapa;
   statusContato: StatusContato;
   avaliacao: number | null;
@@ -95,6 +98,7 @@ export interface CandidatoDetalhe extends CandidatoLista {
 
 export interface Painel {
   vagasAbertas: number;
+  slaAbertas?: { VERDE: number; AMARELO: number; VERMELHO: number };
   emAndamento: number;
   parados: number;
   contratacoes: number;
@@ -111,7 +115,14 @@ export interface Semana {
   semana: { inicio: string; fim: string; rotulo: string; atual: boolean };
   departamento: Numeros;
   colaboradores: { id: string; nome: string; numeros: Numeros }[];
-  historico: { inicio: string; rotulo: string; numeros: Numeros }[];
+  historico: { inicio: string; rotulo: string; numeros: Numeros; vagas?: VagasSemana }[];
+  vagas?: VagasSemana;
+}
+
+export interface VagasSemana {
+  abertas: number;
+  encerradas: number;
+  canceladas: number;
 }
 
 export interface Modelo {
