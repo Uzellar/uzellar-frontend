@@ -1,3 +1,4 @@
+import SlaSelo from "../components/SlaSelo";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -449,6 +450,7 @@ function Detalhe({ id, aoFechar, aoMudar }: { id: string; aoFechar: () => void; 
           <Linha r="Motivo" v={vaga.motivo} />
           <Linha r="Observação" v={vaga.observacao} />
           <Linha r="Aberta por" v={`${vaga.solicitanteNome} em ${dataHoraBr(vaga.criadoEm)}`} />
+          {vaga.sla && <Linha r="SLA (10 dias)" v={<SlaSelo sla={vaga.sla} />} />}
           <Linha r="Responsável no RH" v={vaga.rhResponsavelNome} />
           <Linha r="Contratado" v={vaga.contratadoNome ? `${vaga.contratadoNome}${vaga.contratadoTelefone ? ` · ${vaga.contratadoTelefone}` : ""}` : ""} />
           <Linha r="Previsão de início" v={dataBr(vaga.previsaoInicio)} />
@@ -693,6 +695,7 @@ export default function PortalRh() {
                     <span style={{ fontSize: 12, color: CORES.textoMuted, fontFamily: FONTES.mono }}>#{v.numero}</span>
                     <span style={{ fontSize: 15, fontWeight: 700 }}>{v.postoNome}</span>
                     <Selo status={v.status} />
+                    <SlaSelo sla={v.sla} compacto />
                   </div>
                   <span style={{ fontSize: 13, color: CORES.textoSecundario }}>
                     {v.funcao} · {v.escala}

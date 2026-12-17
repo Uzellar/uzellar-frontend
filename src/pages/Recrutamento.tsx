@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "./Recrutamento.css";
+import SlaSelo, { COR_SLA } from "../components/SlaSelo";
 import logoTalentos from "../assets/ulrik-talentos-logo.jpg";
 import { getPerfil } from "../lib/api";
 import { apiRh, dataHoraBr, hojeBrasilia, json } from "../lib/rh";
@@ -1717,6 +1718,24 @@ export default function Recrutamento() {
               ))}
             </tr>
           ))}
+          {semana.vagas &&
+            (
+              [
+                ["abertas", "Vagas abertas"],
+                ["encerradas", "Vagas encerradas (contratado começou)"],
+                ["canceladas", "Vagas canceladas"],
+              ] as [keyof NonNullable<Semana["vagas"]>, string][]
+            ).map(([k, n]) => (
+              <tr key={k}>
+                <td>{n}</td>
+                <td style={{ fontWeight: 800 }}>{semana.vagas![k]}</td>
+                {semana.colaboradores.map((c) => (
+                  <td key={c.id} className="mut">
+                    —
+                  </td>
+                ))}
+              </tr>
+            ))}
         </tbody>
       </table>
     );
@@ -1773,6 +1792,16 @@ export default function Recrutamento() {
             <b>{p?.vagasAbertas ?? "—"}</b>
             <span>vagas abertas</span>
           </div>
+          {p?.slaAbertas && (
+            <div className="st">
+              <b style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
+                <span className="uz-manter-cor" style={{ color: COR_SLA.VERDE }}>{p.slaAbertas.VERDE}</span>
+                <span className="uz-manter-cor" style={{ color: COR_SLA.AMARELO }}>{p.slaAbertas.AMARELO}</span>
+                <span className="uz-manter-cor" style={{ color: COR_SLA.VERMELHO }}>{p.slaAbertas.VERMELHO}</span>
+              </b>
+              <span>SLA 10 dias: no prazo · atenção · atrasadas</span>
+            </div>
+          )}
           <div className="st">
             <b>{p?.emAndamento ?? "—"}</b>
             <span>candidatos em andamento</span>
@@ -1885,6 +1914,9 @@ export default function Recrutamento() {
               <th>Propostas</th>
               <th>Contratados</th>
               <th>Recusas</th>
+              <th>Vagas abertas</th>
+              <th>Vagas encerradas</th>
+              <th>Vagas canceladas</th>
             </tr>
           </thead>
           <tbody>
@@ -1900,6 +1932,9 @@ export default function Recrutamento() {
                 <td>{h.numeros.propostas}</td>
                 <td>{h.numeros.contratados}</td>
                 <td>{h.numeros.recusas}</td>
+                <td>{h.vagas?.abertas ?? "—"}</td>
+                <td>{h.vagas?.encerradas ?? "—"}</td>
+                <td>{h.vagas?.canceladas ?? "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -2189,6 +2224,27 @@ export default function Recrutamento() {
     );
   };
 
+  // SLA de 10 dias: vagas sem contratado por cor (topo do Funil).
+  const resumoSla = () => {
+    const abertas = vagas.filter((v) => v.sla?.emAberto);
+    if (!abertas.length) return null;
+    const n = (cor: "VERDE" | "AMARELO" | "VERMELHO") => abertas.filter((v) => v.sla!.cor === cor).length;
+    const item = (cor: "VERDE" | "AMARELO" | "VERMELHO", rotulo: string) => (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <span className="uz-manter-cor" style={{ width: 10, height: 10, borderRadius: 999, background: COR_SLA[cor] }} />
+        <b>{n(cor)}</b> {rotulo}
+      </span>
+    );
+    return (
+      <div className="note" style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
+        <b>SLA de 10 dias</b>
+        {item("VERDE", "no prazo (0–5 dias)")}
+        {item("AMARELO", "atenção (6–10)")}
+        {item("VERMELHO", "atrasadas (+10)")}
+      </div>
+    );
+  };
+
   const telaFunil = () => (
     <>
       <div className="top">
@@ -2196,6 +2252,7 @@ export default function Recrutamento() {
         {tools()}
       </div>
       <div className="note">Arraste o candidato para a próxima etapa. O histórico é registrado automaticamente.</div>
+      {resumoSla()}
       <div className="board">
         {ETAPAS.map((e) => {
           const l = filt.filter((c) => c.etapa === e);
@@ -2219,9 +2276,21 @@ export default function Recrutamento() {
                 <span>{l.length}</span>
               </h3>
               {l.map((c) => (
-                <div key={c.id} className="card" draggable onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)} onClick={() => setFicha(c.id)}>
+                <div
+                  key={c.id}
+                  className="card"
+                  draggable
+                  onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)}
+                  onClick={() => setFicha(c.id)}
+                  style={c.vaga?.sla ? { borderLeft: `4px solid ${COR_SLA[c.vaga.sla.cor]}` } : undefined}
+                >
                   <b>{c.nome}</b>
                   <small>{c.vaga?.funcao ?? "—"}</small>
+                  {c.vaga?.sla && (
+                    <div style={{ margin: "4px 0 2px" }}>
+                      <SlaSelo sla={c.vaga.sla} compacto />
+                    </div>
+                  )}
                   <br />
                   {c.etapa !== "CONTRATADO" && c.parado ? (
                     <span className="tag w">Parado {ago(c.diasSemAtualizar)}</span>
@@ -2323,6 +2392,11 @@ export default function Recrutamento() {
                         #{v.numero}
                         {ATIVAS.includes(v.status) ? "" : " · encerrada"}
                       </small>
+                      {v.sla && (
+                        <div style={{ marginTop: 4 }}>
+                          <SlaSelo sla={v.sla} compacto />
+                        </div>
+                      )}
                     </td>
                     <td>
                       <select style={{ minWidth: 140 }} aria-label="Responsável" value={v.rhResponsavelId ?? ""} onClick={(e) => e.stopPropagation()} onChange={(e) => setResp(v.id, e.target.value)}>
