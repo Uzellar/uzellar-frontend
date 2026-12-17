@@ -27,6 +27,7 @@ import {
   type PostoOrdem,
   type ResumoAgenda,
   type Semana,
+  type StatusGoogle,
   type StatusContato,
   type VagaRecrutamento,
 } from "../lib/recrutamento";
@@ -835,12 +836,16 @@ function AgendaForm({
     hora: "",
     local: "",
     categoria: inicial?.categoria ?? ("ANIVERSARIANTES" as CategoriaEvento),
-    responsavelId: inicial?.responsavelId ?? "",
+    responsavelId: inicial?.responsavelId ?? (equipe?.membros.some((m) => m.id === meuId()) ? meuId() : ""),
+    // Google Meet (12/2026): entrevista de candidato já vem como online.
+    online: tipo === "COMPROMISSO" && !!inicial?.candidaturaId,
+    duracaoMin: 30,
   });
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const salvar = async () => {
     if (!f.titulo.trim()) return setErro(tipo === "EVENTO" ? "Informe o nome do evento." : "Informe o que é.");
+    if (f.online && !f.responsavelId) return setErro("Escolha o colaborador que vai conduzir: a reunião do Meet é criada na conta Google dele.");
     if (!f.data) return setErro("Informe a data.");
     const hora = f.hora || (tipo === "EVENTO" ? "09:00" : "");
     if (!hora) return setErro("Informe a hora.");
@@ -858,6 +863,7 @@ function AgendaForm({
           categoria: tipo === "EVENTO" ? f.categoria : undefined,
           responsavelId: f.responsavelId || undefined,
           candidaturaId: inicial?.candidaturaId,
+          ...(tipo === "COMPROMISSO" ? { online: f.online, duracaoMin: f.duracaoMin } : {}),
         }),
       );
       aoSalvar(f.data);
@@ -917,6 +923,27 @@ function AgendaForm({
             ))}
           </select>
         </label>
+        {tipo === "COMPROMISSO" && (
+          <>
+            <label>
+              Duração
+              <select value={f.duracaoMin} onChange={(e) => setF({ ...f, duracaoMin: Number(e.target.value) })}>
+                <option value={30}>30 minutos</option>
+                <option value={45}>45 minutos</option>
+                <option value={60}>1 hora</option>
+              </select>
+            </label>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", flexDirection: "row" }}>
+              <input type="checkbox" checked={f.online} onChange={(e) => setF({ ...f, online: e.target.checked })} style={{ width: "auto" }} />
+              🎥 Entrevista online (gera o link do Google Meet)
+            </label>
+            {f.online && (
+              <small className="mut">
+                A reunião é criada na agenda Google de quem vai conduzir. O convite só vai para o candidato quando você clicar em “Enviar convite”.
+              </small>
+            )}
+          </>
+        )}
         {erro && <p className="erro">{erro}</p>}
         <div className="bar">
           <button className="btn p" disabled={salvando} onClick={salvar}>
@@ -1164,6 +1191,127 @@ function OrdemVer({ o, vagas, aoFechar, aoEditar, aoExcluir }: { o: OrdemImplant
   );
 }
 
+// Id de quem está logado (vem do login; só para sugerir o responsável).
+function meuId(): string {
+  try {
+    const t = localStorage.getItem("uzellar_token") ?? "";
+    return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub ?? "";
+  } catch {
+    return "";
+  }
+}
+
+// ---------------------------------------------------------------- Google Meet (12/2026)
+// Enviar convite: o RH confere o e-mail e o horário antes; quem manda o
+// e-mail é o próprio Google Agenda (convite oficial com o link do Meet).
+function ConviteJanela({ e, aoFechar, aoEnviar }: { e: ItemAgenda; aoFechar: () => void; aoEnviar: () => void }) {
+  const [email, setEmail] = useState(e.conviteEmail || e.candidatoEmail || "");
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro("Informe um e-mail válido.");
+    setEnviando(true);
+    setErro(null);
+    try {
+      await apiRecrutamento(`/agenda/${e.id}/convite`, json("POST", { email: email.trim() }));
+      aoEnviar();
+    } catch (x: any) {
+      setErro(x.message);
+      setEnviando(false);
+    }
+  };
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <h1 style={{ fontSize: 20, marginBottom: 14 }}>Enviar convite da entrevista</h1>
+      <div className="fl">
+        <div className="note" style={{ lineHeight: 1.6 }}>
+          <b>{e.candidatoNome || e.titulo}</b>
+          {e.cargo ? ` · ${e.cargo}` : ""}
+          <br />
+          📅 {e.data.slice(8, 10)}/{e.data.slice(5, 7)}/{e.data.slice(0, 4)} às {e.hora} (horário de Brasília) · {e.duracaoMin ?? 30} min
+          <br />
+          🎥 {e.meetLink}
+          <br />
+          Entrevistador(a): {e.responsavelNome || "—"} · Grupo Ulrik
+        </div>
+        <label>
+          E-mail do candidato
+          <input type="email" value={email} maxLength={160} autoFocus onChange={(x) => setEmail(x.target.value)} />
+        </label>
+        <small className="mut">O Google Agenda envia o convite oficial com data, horário e link do Meet. Se você remarcar ou cancelar depois, o candidato é avisado automaticamente.</small>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={enviando} onClick={enviar}>
+            {enviando ? "Enviando..." : e.conviteEnviadoEm ? "Reenviar convite" : "Confirmar e enviar"}
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Voltar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
+// Remarcar: muda data/hora/duração; o link do Meet continua o mesmo.
+function RemarcarJanela({ e, aoFechar, aoSalvar }: { e: ItemAgenda; aoFechar: () => void; aoSalvar: (data: string) => void }) {
+  const [f, setF] = useState({ data: e.data, hora: e.hora, duracaoMin: e.duracaoMin ?? 30 });
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const salvar = async () => {
+    if (!f.data || !f.hora) return setErro("Informe a data e a hora.");
+    setSalvando(true);
+    setErro(null);
+    try {
+      await apiRecrutamento(`/agenda/${e.id}`, json("PATCH", f));
+      aoSalvar(f.data);
+    } catch (x: any) {
+      setErro(x.message);
+      setSalvando(false);
+    }
+  };
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <h1 style={{ fontSize: 20, marginBottom: 14 }}>Remarcar</h1>
+      <div className="fl">
+        <p className="mut" style={{ margin: 0 }}>{e.titulo}</p>
+        <label>
+          Data
+          <input type="date" value={f.data} onChange={(x) => setF({ ...f, data: x.target.value })} />
+        </label>
+        <label>
+          Hora
+          <input type="time" value={f.hora} onChange={(x) => setF({ ...f, hora: x.target.value })} />
+        </label>
+        {e.tipo === "COMPROMISSO" && (
+          <label>
+            Duração
+            <select value={f.duracaoMin} onChange={(x) => setF({ ...f, duracaoMin: Number(x.target.value) })}>
+              <option value={30}>30 minutos</option>
+              <option value={45}>45 minutos</option>
+              <option value={60}>1 hora</option>
+            </select>
+          </label>
+        )}
+        {e.meetLink && (
+          <small className="mut">
+            O link do Meet continua o mesmo{e.conviteEnviadoEm ? " e o candidato recebe o novo horário pelo Google" : ""}.
+          </small>
+        )}
+        {erro && <p className="erro">{erro}</p>}
+        <div className="bar">
+          <button className="btn p" disabled={salvando} onClick={salvar}>
+            Salvar novo horário
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Voltar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
 // ---------------------------------------------------------------- Tela principal
 export default function Recrutamento() {
   const navigate = useNavigate();
@@ -1206,6 +1354,13 @@ export default function Recrutamento() {
   const [over, setOver] = useState<Etapa | null>(null);
   const [toasts, setToasts] = useState<{ id: string; titulo: string; texto: string }[]>([]);
   const avisados = useRef(new Set<string>());
+  // Google Meet (12/2026)
+  const [google, setGoogle] = useState<StatusGoogle | null>(null);
+  const [convite, setConvite] = useState<ItemAgenda | null>(null);
+  const [remarcar, setRemarcar] = useState<ItemAgenda | null>(null);
+  const [cancelar, setCancelar] = useState<string | null>(null);
+  const [ocupadoAg, setOcupadoAg] = useState<string | null>(null);
+  const [msgGoogle, setMsgGoogle] = useState<{ ok: boolean; texto: string } | null>(null);
 
   const nomeLogado = (localStorage.getItem("uzellar_nome") ?? "").trim() || "Usuário";
   const perfil = getPerfil();
@@ -1321,6 +1476,68 @@ export default function Recrutamento() {
   }, [carregarTudo]);
   useEffect(carregarSemana, [carregarSemana]);
   useEffect(carregarAgenda, [carregarAgenda]);
+
+  // Google Meet (12/2026): conta Google conectada e volta da tela do Google.
+  const carregarGoogle = useCallback(() => {
+    apiRh<StatusGoogle>("/google/status")
+      .then(setGoogle)
+      .catch(() => undefined);
+  }, []);
+  useEffect(carregarGoogle, [carregarGoogle]);
+  useEffect(() => {
+    const g = params.get("google");
+    if (!g) return;
+    setMsgGoogle(
+      g === "ok"
+        ? { ok: true, texto: "Conta Google conectada. As próximas entrevistas online já terão o link do Meet." }
+        : g === "cancelado"
+          ? { ok: false, texto: "A conexão com o Google foi cancelada." }
+          : { ok: false, texto: params.get("msg") || "Não foi possível conectar a conta Google." },
+    );
+    const p = new URLSearchParams(params);
+    p.delete("google");
+    p.delete("msg");
+    setParams(p, { replace: true });
+    carregarGoogle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const conectarGoogle = async () => {
+    try {
+      const r = await apiRh<{ url: string }>("/google/conectar");
+      window.location.href = r.url;
+    } catch (x: any) {
+      setMsgGoogle({ ok: false, texto: x.message });
+    }
+  };
+  const desconectarGoogle = async () => {
+    if (!window.confirm("Desconectar sua conta Google do Uzellar? As entrevistas já criadas continuam na sua agenda.")) return;
+    try {
+      await apiRh("/google", { method: "DELETE" });
+      carregarGoogle();
+    } catch (x: any) {
+      setMsgGoogle({ ok: false, texto: x.message });
+    }
+  };
+  const acaoAgenda = async (e: ItemAgenda, caminho: string) => {
+    setOcupadoAg(e.id);
+    try {
+      await apiRecrutamento(`/agenda/${e.id}/${caminho}`, json("POST", {}));
+    } catch (x: any) {
+      setErro(x.message);
+    } finally {
+      setOcupadoAg(null);
+      carregarAgenda();
+      carregarResumo();
+    }
+  };
+  const copiarLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setToasts((l) => [...l, { id: `copia-${Date.now()}`, titulo: "Link copiado", texto: link }]);
+    } catch {
+      window.prompt("Copie o link do Meet:", link);
+    }
+  };
 
   // Números e painel: atualizam sozinhos a cada 10 s (com a tela aberta).
   useEffect(() => {
@@ -1766,29 +1983,129 @@ export default function Recrutamento() {
             ""
           )}
         </div>
+        {google?.configurado && (
+          <div className="note" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ flex: 1, minWidth: 220 }}>
+              🎥 <b>Google Meet:</b>{" "}
+              {google.conectado ? (
+                <>
+                  sua conta <b>{google.email}</b> está conectada. Entrevistas online que você conduz ganham o link do Meet automaticamente.
+                </>
+              ) : (
+                "conecte sua conta Google para gerar o link do Meet das entrevistas que você conduz."
+              )}
+              {membros.length > 0 && (
+                <span className="mut" style={{ display: "block", fontSize: 12, marginTop: 4 }}>
+                  {membros.map((m) => `${m.nome}: ${google.conectados.includes(m.id) ? "conectada ✓" : "não conectada"}`).join(" · ")}
+                </span>
+              )}
+            </span>
+            {google.conectado ? (
+              <button className="btn" onClick={desconectarGoogle}>
+                Desconectar
+              </button>
+            ) : (
+              <button className="btn p" onClick={conectarGoogle}>
+                Conectar minha conta Google
+              </button>
+            )}
+          </div>
+        )}
+        {msgGoogle && (
+          <div className="note" style={{ borderColor: msgGoogle.ok ? "#16a34a" : "#ef4444" }}>
+            {msgGoogle.ok ? "✅ " : "⚠️ "}
+            {msgGoogle.texto}{" "}
+            <button className="lnk" style={{ display: "inline" }} onClick={() => setMsgGoogle(null)}>
+              fechar
+            </button>
+          </div>
+        )}
         <div className="panel">
           <h2 style={{ textTransform: "capitalize" }}>{rotuloDia(ad)}</h2>
           {l.length ? (
-            l.map((e) => (
-              <div key={e.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--ln)", flexWrap: "wrap" }}>
-                <b style={{ minWidth: 52, fontSize: 16 }}>{e.hora}</b>
-                <div style={{ flex: 1, minWidth: 160, ...(e.concluido ? { textDecoration: "line-through", color: "var(--mut)" } : {}) }}>
-                  {e.titulo}
-                  {e.candidatoNome && (
-                    <button className="lnk" style={{ display: "inline", color: "var(--ac)", marginLeft: 8 }} onClick={() => setFicha(e.candidaturaId!)}>
-                      abrir ficha
+            l.map((e) => {
+              const status = e.cancelado ? "Cancelada" : e.concluido ? "Concluída" : e.conviteEnviadoEm ? "Convite enviado" : "Agendada";
+              const corStatus = e.cancelado ? "#ef4444" : e.concluido ? "var(--mut)" : e.conviteEnviadoEm ? "#16a34a" : "var(--ac)";
+              const ativo = !e.cancelado && !e.concluido;
+              return (
+                <div key={e.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--ln)" }}>
+                  <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                    <b style={{ minWidth: 52, fontSize: 16 }}>{e.hora}</b>
+                    <div style={{ flex: 1, minWidth: 160, ...(e.concluido || e.cancelado ? { textDecoration: "line-through", color: "var(--mut)" } : {}) }}>
+                      {e.titulo}
+                      {e.cargo && <span className="mut"> · {e.cargo}</span>}
+                      {e.online && <span className="mut"> · 🎥 {e.duracaoMin ?? 30} min</span>}
+                      {e.candidatoNome && (
+                        <button className="lnk" style={{ display: "inline", color: "var(--ac)", marginLeft: 8 }} onClick={() => setFicha(e.candidaturaId!)}>
+                          abrir ficha
+                        </button>
+                      )}
+                    </div>
+                    {(e.online || e.cancelado) && (
+                      <span className="pill" style={{ color: corStatus, borderColor: corStatus }}>
+                        {status}
+                      </span>
+                    )}
+                    {!fa && e.responsavelNome && <span className="pill">{e.responsavelNome}</span>}
+                    {!e.cancelado && (
+                      <button className="btn" onClick={() => fazerAgenda(e)}>
+                        {e.concluido ? "Reabrir" : "Concluir"}
+                      </button>
+                    )}
+                    {ativo && (
+                      <button className="btn" onClick={() => setRemarcar(e)}>
+                        Remarcar
+                      </button>
+                    )}
+                    {ativo && (
+                      <button
+                        className="btn"
+                        disabled={ocupadoAg === e.id}
+                        onClick={() => {
+                          if (cancelar !== e.id) return setCancelar(e.id);
+                          setCancelar(null);
+                          acaoAgenda(e, "cancelar");
+                        }}
+                      >
+                        {cancelar === e.id ? (e.conviteEnviadoEm ? "Confirmar (avisa o candidato)" : "Confirmar cancelamento") : "Cancelar"}
+                      </button>
+                    )}
+                    <button className="btn" onClick={() => delAgenda(e)} aria-label="Excluir">
+                      {apagar === e.id ? "Confirmar" : "✕"}
                     </button>
+                  </div>
+                  {e.meetLink && !e.cancelado && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8, marginLeft: 64 }}>
+                      <a href={e.meetLink} target="_blank" rel="noopener noreferrer" style={{ color: "var(--ac)", fontWeight: 600 }}>
+                        🎥 {e.meetLink.replace("https://", "")}
+                      </a>
+                      <button className="btn" onClick={() => copiarLink(e.meetLink!)}>
+                        Copiar link
+                      </button>
+                      {ativo && (
+                        <button className="btn p" onClick={() => setConvite(e)}>
+                          {e.conviteEnviadoEm ? "Reenviar convite" : "Enviar convite"}
+                        </button>
+                      )}
+                      {e.conviteEnviadoEm && <span className="mut" style={{ fontSize: 12 }}>enviado para {e.conviteEmail}</span>}
+                    </div>
+                  )}
+                  {ativo && !e.meetLink && (e.online || e.candidaturaId) && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8, marginLeft: 64 }}>
+                      {e.googleErro && <span className="erro" style={{ margin: 0 }}>⚠️ {e.googleErro}</span>}
+                      <button className="btn" disabled={ocupadoAg === e.id} onClick={() => acaoAgenda(e, "meet")}>
+                        {ocupadoAg === e.id ? "Gerando..." : e.online ? "Tentar de novo" : "🎥 Gerar link do Meet"}
+                      </button>
+                    </div>
+                  )}
+                  {e.meetLink && e.googleErro && (
+                    <div className="erro" style={{ marginTop: 6, marginLeft: 64 }}>
+                      ⚠️ {e.googleErro}
+                    </div>
                   )}
                 </div>
-                {!fa && e.responsavelNome && <span className="pill">{e.responsavelNome}</span>}
-                <button className="btn" onClick={() => fazerAgenda(e)}>
-                  {e.concluido ? "Reabrir" : "Concluir"}
-                </button>
-                <button className="btn" onClick={() => delAgenda(e)} aria-label="Excluir">
-                  {apagar === e.id ? "Confirmar" : "✕"}
-                </button>
-              </div>
-            ))
+              );
+            })
           ) : (
             <span className="mut">Sem compromissos neste dia. Use “Novo compromisso” para adicionar.</span>
           )}
@@ -2617,6 +2934,29 @@ export default function Recrutamento() {
         document.body,
       )}
 
+      {convite && (
+        <ConviteJanela
+          e={convite}
+          aoFechar={() => setConvite(null)}
+          aoEnviar={() => {
+            setToasts((l) => [...l, { id: `conv-${Date.now()}`, titulo: "Convite enviado", texto: `${convite.candidatoNome || convite.titulo} recebeu o convite pelo Google Agenda.` }]);
+            setConvite(null);
+            carregarAgenda();
+          }}
+        />
+      )}
+      {remarcar && (
+        <RemarcarJanela
+          e={remarcar}
+          aoFechar={() => setRemarcar(null)}
+          aoSalvar={(d) => {
+            setRemarcar(null);
+            setAd(d);
+            carregarAgenda();
+            carregarResumo();
+          }}
+        />
+      )}
       {ficha && opcoes && <Ficha id={ficha} opcoes={opcoes} equipe={equipe} aoFechar={() => setFicha(null)} aoMudar={aoMudar} />}
       {novoC && opcoes && (
         <NovoCandidato
