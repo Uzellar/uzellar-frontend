@@ -3,7 +3,8 @@ import { apiRh } from "./rh";
 // Portal de RH — Recrutamento (Ulrik Talentos), Fase 1 (12/2026).
 // Só perfil RH e Administrador Master. Rotas em /api/rh/recrutamento.
 
-export type Etapa = "TRIAGEM" | "ENTREVISTA_RH" | "ENTREVISTA_GESTOR" | "PROPOSTA" | "ADMISSAO" | "CONTRATADO";
+export type Etapa = "TRIAGEM" | "ENTREVISTA_RH" | "ENTREVISTA_GESTOR" | "PROPOSTA" | "ADMISSAO" | "CONTRATADO" | "REPROVADO";
+export type ReprovadoPor = "RH" | "GESTOR" | "DECLINIO";
 export type StatusContato =
   | "AGUARDANDO"
   | "CONTATO_1"
@@ -18,6 +19,9 @@ export interface OpcoesRecrutamento {
   etapas: { valor: Etapa; rotulo: string }[];
   statusContato: { valor: StatusContato; rotulo: string }[];
   checklist: { chave: string; nome: string }[];
+  // 12/2026: documentos da Proposta e quem reprova (servidor novo).
+  documentos?: { chave: string; nome: string }[];
+  reprovadoPor?: { valor: ReprovadoPor; rotulo: string }[];
   origens: string[];
   diasParado: number;
 }
@@ -69,6 +73,12 @@ export interface CandidatoLista {
   diasSemAtualizar: number;
   parado: boolean;
   checklistFeitos: number;
+  documentosFeitos?: number;
+  documentosTotal?: number;
+  reprovadoPor?: ReprovadoPor | null;
+  reprovadoPorNome?: string | null;
+  reprovadoMotivo?: string | null;
+  temFoto?: boolean;
   criadoEm: string;
   criadoPorNome: string | null;
 }
@@ -78,6 +88,9 @@ export interface CandidatoDetalhe extends CandidatoLista {
   combinado: { ordemId: string; tomador: string; salario: string; escala: string; beneficios: string } | null;
   admissao: { inicio: string; salario: string; escala: string };
   checklist: { chave: string; nome: string; feito: boolean }[];
+  documentos?: { chave: string; nome: string; feito: boolean }[];
+  fotoUrl?: string | null;
+  cracha?: { status: "PENDENTE" | "FEITO"; feitoPorNome: string | null; feitoEm: string | null; criadoEm: string; temFoto: boolean } | null;
   vagaDetalhe: {
     id: string;
     numero: number;
@@ -98,6 +111,8 @@ export interface CandidatoDetalhe extends CandidatoLista {
 
 export interface Painel {
   vagasAbertas: number;
+  aguardandoSupervisor?: number;
+  reprovados?: number;
   slaAbertas?: { VERDE: number; AMARELO: number; VERMELHO: number };
   emAndamento: number;
   parados: number;
@@ -173,6 +188,7 @@ export const COR_ETAPA: Record<Etapa, string> = {
   PROPOSTA: "#f59e0b",
   ADMISSAO: "#34d399",
   CONTRATADO: "#22c55e",
+  REPROVADO: "#f87171",
 };
 
 export const COR_CONTATO: Record<StatusContato, string> = {
@@ -193,6 +209,7 @@ export const apiRecrutamento = <T,>(caminho: string, opcoes: RequestInit = {}) =
 export interface Pessoa {
   id: string;
   nome: string;
+  telefone?: string | null;
 }
 
 export interface Equipe {
@@ -228,6 +245,7 @@ export interface ItemAgenda {
   candidaturaId: string | null;
   candidatoNome: string | null;
   concluido: boolean;
+  naoCompareceu?: boolean;
   criadoPorNome: string | null;
   // Google Meet (12/2026)
   candidatoEmail?: string | null;
@@ -304,4 +322,29 @@ export function acharCombinado(ordens: OrdemImplantacao[], tomador: string, carg
     if (p) return { ordem: o, posto: p };
   }
   return null;
+}
+
+// Vaga com contratado informado: encerrada para o RH (o supervisor ainda
+// confirma a chegada na Gestão de vagas).
+export function vagaEncerradaRh(status: string) {
+  return status === "CONTRATADO" || status === "AGUARDANDO_CONFIRMACAO";
+}
+
+// Pedido de crachá (estoque).
+export interface PedidoCracha {
+  id: string;
+  nome: string;
+  cargo: string;
+  area: string | null;
+  postoNome: string;
+  escala: string | null;
+  inicio: string | null;
+  inicioBr: string;
+  status: "PENDENTE" | "FEITO";
+  solicitadoPorNome: string | null;
+  feitoPorNome: string | null;
+  feitoEm: string | null;
+  criadoEm: string;
+  temFoto: boolean;
+  fotoUrl: string | null;
 }
