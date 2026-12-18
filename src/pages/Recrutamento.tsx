@@ -161,6 +161,29 @@ function Estrelas({ valor, aoMudar }: { valor: number | null; aoMudar: (v: numbe
 }
 
 // ---------------------------------------------------------------- Ficha do candidato
+// Substituição: nome de quem está saindo, em destaque (12/2026).
+function FaixaSubstituicao({ nome, grande = false }: { nome?: string | null; grande?: boolean }) {
+  if (!nome) return null;
+  return (
+    <div
+      className="uz-manter-cor"
+      style={{
+        background: "#f59e0b",
+        color: "#111",
+        borderRadius: 10,
+        padding: grande ? "12px 16px" : "6px 10px",
+        margin: grande ? "0 0 14px" : "8px 0 0",
+        fontWeight: 800,
+        fontSize: grande ? 18 : 13,
+        lineHeight: 1.25,
+      }}
+    >
+      <span style={{ fontSize: grande ? 12 : 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, display: "block", opacity: 0.8 }}>Substituindo</span>
+      {nome}
+    </div>
+  );
+}
+
 function MoverJanela({
   id,
   destino,
@@ -459,6 +482,7 @@ function Ficha({
         <p className="mut" style={{ margin: "4px 0 14px" }}>
           {c.vaga ? rotuloVaga(c.vaga) : "—"} · via {c.origem || "origem não informada"}
         </p>
+        <FaixaSubstituicao nome={c.vagaDetalhe?.colaboradorAtualNome ?? c.vaga?.colaboradorAtualNome} />
         <span className="pill">{opcoes.etapas[idx]?.rotulo}</span> <Estrelas valor={c.avaliacao} aoMudar={(v) => alterar({ avaliacao: v })} />
         {c.parado && (
           <div className="note w" style={{ margin: "12px 0 0" }}>
@@ -1945,6 +1969,7 @@ export default function Recrutamento() {
         {vagas.map((v) => (
           <option key={v.id} value={v.id}>
             {rotuloVaga(v)}
+            {v.colaboradorAtualNome ? ` — subst. ${v.colaboradorAtualNome}` : ""}
           </option>
         ))}
       </select>
@@ -2540,6 +2565,23 @@ export default function Recrutamento() {
         <h1>Funil de seleção</h1>
         {tools()}
       </div>
+      {(() => {
+        const v = fv ? vagas.find((x) => x.id === fv) : null;
+        if (!v) return null;
+        return (
+          <div className="panel" style={{ margin: "0 0 14px" }}>
+            <div style={{ fontSize: 15, fontWeight: 800 }}>
+              Vaga #{v.numero} · {v.funcao}
+            </div>
+            <div className="mut" style={{ margin: "2px 0 10px" }}>
+              {v.postoNome}
+              {v.escala ? ` · ${v.escala}` : ""}
+              {v.horario ? ` · ${v.horario}` : ""}
+            </div>
+            {v.colaboradorAtualNome ? <FaixaSubstituicao nome={v.colaboradorAtualNome} grande /> : <span className="pill">{v.tipo === "SUBSTITUICAO" ? "Substituição (nome não informado)" : v.tipo === "AUMENTO_QUADRO" ? "Aumento de quadro" : "Nova vaga"}</span>}
+          </div>
+        );
+      })()}
       <div className="note">Arraste o candidato para a próxima etapa. O histórico é registrado automaticamente.</div>
       {resumoSla()}
       <div className="board">
@@ -2575,6 +2617,11 @@ export default function Recrutamento() {
                 >
                   <b>{c.nome}</b>
                   <small>{c.vaga?.funcao ?? "—"}</small>
+                  {!fv && c.vaga?.colaboradorAtualNome && (
+                    <small className="uz-manter-cor" style={{ display: "block", color: "#f59e0b", fontWeight: 800 }}>
+                      Substitui: {c.vaga.colaboradorAtualNome}
+                    </small>
+                  )}
                   {c.vaga?.sla && (
                     <div style={{ margin: "4px 0 2px" }}>
                       <SlaSelo sla={c.vaga.sla} compacto />
@@ -2821,6 +2868,7 @@ export default function Recrutamento() {
               ‹ Voltar às vagas
             </button>
             <h1 style={{ marginTop: 12 }}>{v.funcao}</h1>
+            <FaixaSubstituicao nome={v.colaboradorAtualNome} grande />
             <span className="mut">
               {v.postoNome || "—"} · {v.area || "—"} · Gestor: {v.gestor || v.solicitanteNome || "—"} · {v.local || v.postoNome || "—"} · Responsável: {v.rhResponsavelNome || "—"} · {v.posicoes || 1} posição(ões) · #{v.numero}
             </span>
