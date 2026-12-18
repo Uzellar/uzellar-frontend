@@ -31,6 +31,8 @@ import {
   type StatusGoogle,
   type StatusContato,
   type VagaRecrutamento,
+  type ReprovadoPor,
+  vagaEncerradaRh,
 } from "../lib/recrutamento";
 
 // PORTAL DE RH — ULRIK TALENTOS (12/2026), no visual do protótipo da
@@ -41,7 +43,24 @@ import {
 
 type Vista = "painel" | "numeros" | "agenda" | "rh" | "funil" | "vagas" | "vaga" | "ordens" | "cands" | "modelos";
 const VISTAS: Vista[] = ["painel", "numeros", "agenda", "rh", "funil", "vagas", "vaga", "ordens", "cands", "modelos"];
-const ETAPAS: Etapa[] = ["TRIAGEM", "ENTREVISTA_RH", "ENTREVISTA_GESTOR", "PROPOSTA", "ADMISSAO", "CONTRATADO"];
+const ETAPAS: Etapa[] = ["TRIAGEM", "ENTREVISTA_RH", "ENTREVISTA_GESTOR", "PROPOSTA", "ADMISSAO", "CONTRATADO", "REPROVADO"];
+// Ao entrar nestas etapas (vindo de antes), confere os documentos da Proposta.
+const DEPOIS_DA_PROPOSTA: Etapa[] = ["ADMISSAO", "CONTRATADO"];
+const REPROVADO_POR_PADRAO: { valor: ReprovadoPor; rotulo: string }[] = [
+  { valor: "RH", rotulo: "RH" },
+  { valor: "GESTOR", rotulo: "Gestor" },
+  { valor: "DECLINIO", rotulo: "Declínio do candidato" },
+];
+
+// Mover precisa de janela: Reprovado (motivo + quem), Contratado (data de
+// início, crachá) e Admissão/Contratado com documentos faltando (aviso).
+function precisaJanela(c: { etapa: Etapa; documentosFeitos?: number; documentosTotal?: number }, destino: Etapa) {
+  if (destino === "REPROVADO" || destino === "CONTRATADO") return true;
+  if (DEPOIS_DA_PROPOSTA.includes(destino) && !DEPOIS_DA_PROPOSTA.includes(c.etapa)) {
+    return (c.documentosFeitos ?? 0) < (c.documentosTotal ?? 0);
+  }
+  return false;
+}
 const ATIVAS = ["ABERTA", "EM_TRIAGEM", "CONTRATADO", "AGUARDANDO_CONFIRMACAO"];
 const CARGOS = ["Auxiliar de limpeza", "Auxiliar de serviços gerais", "Controlador de acesso", "Zelador", "Líder de portaria", "Líder de limpeza", "Supervisor", "Jardineiro", "Folguista"];
 const AREAS = ["Limpeza", "Serviços gerais", "Portaria", "Zeladoria", "Supervisão"];
@@ -142,6 +161,195 @@ function Estrelas({ valor, aoMudar }: { valor: number | null; aoMudar: (v: numbe
 }
 
 // ---------------------------------------------------------------- Ficha do candidato
+function MoverJanela({
+  id,
+  destino,
+  opcoes,
+  aoFechar,
+  aoMovido,
+}: {
+  id: string;
+  destino: Etapa;
+  opcoes: OpcoesRecrutamento;
+  aoFechar: () => void;
+  aoMovido: (d: CandidatoDetalhe) => void;
+}) {
+  const [c, setC] = useState<CandidatoDetalhe | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [quem, setQuem] = useState<ReprovadoPor | "">("");
+  const [motivo, setMotivo] = useState("");
+  const [inicio, setInicio] = useState("");
+  useEffect(() => {
+    apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${id}`)
+      .then((d) => {
+        setC(d);
+        setInicio(d.admissao.inicio || "");
+      })
+      .catch((e) => setErro(e.message));
+  }, [id]);
+  const nome = opcoes.etapas.find((e) => e.valor === destino)?.rotulo ?? destino;
+  const faltam = c && DEPOIS_DA_PROPOSTA.includes(destino) && !DEPOIS_DA_PROPOSTA.includes(c.etapa) ? (c.documentos ?? []).filter((d) => !d.feito) : [];
+  const vagaAberta = !!c?.vagaDetalhe && (c.vagaDetalhe.status === "ABERTA" || c.vagaDetalhe.status === "EM_TRIAGEM");
+  const pedeData = destino === "CONTRATADO" && vagaAberta;
+  const pode = !!c && (destino !== "REPROVADO" || (!!quem && !!motivo.trim())) && (!pedeData || !!inicio);
+  const confirmar = async () => {
+    if (!c) return;
+    setOcupado(true);
+    setErro(null);
+    try {
+      const corpo: Record<string, unknown> = { etapa: destino };
+      if (destino === "REPROVADO") Object.assign(corpo, { reprovadoPor: quem, reprovadoMotivo: motivo.trim() });
+      if (pedeData) corpo.admissaoInicio = inicio;
+      aoMovido(await apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${id}`, json("PATCH", corpo)));
+    } catch (e: any) {
+      setErro(e.message);
+      setOcupado(false);
+    }
+  };
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <Cabeca titulo={`Mover para ${nome}`} sub={c ? `${c.nome}${c.vaga ? ` · ${rotuloVaga(c.vaga)}` : ""}` : undefined} aoFechar={aoFechar} />
+      {!c ? (
+        <p className={erro ? "erro" : "mut"}>{erro ?? "Carregando..."}</p>
+      ) : (
+        <div className="fl" style={{ opacity: ocupado ? 0.6 : 1 }}>
+          {destino === "REPROVADO" && (
+            <>
+              <label>
+                Quem reprovou? *
+                <select value={quem} onChange={(e) => setQuem(e.target.value as ReprovadoPor)}>
+                  <option value="">Escolha...</option>
+                  {(opcoes.reprovadoPor ?? REPROVADO_POR_PADRAO).map((r) => (
+                    <option key={r.valor} value={r.valor}>
+                      {r.rotulo}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Por quê? *
+                <textarea rows={3} maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: não tem a experiência pedida, faltou à entrevista, aceitou outra proposta" />
+              </label>
+            </>
+          )}
+          {faltam.length > 0 && (
+            <div className="note w">
+              <b>Atenção: faltam {faltam.length} documento(s) da Proposta.</b>
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 13, maxHeight: 150, overflowY: "auto" }}>
+                {faltam.map((d) => (
+                  <li key={d.chave}>{d.nome}</li>
+                ))}
+              </ul>
+              <div style={{ marginTop: 6, fontSize: 13 }}>Dá para avançar assim mesmo; fica registrado no histórico.</div>
+            </div>
+          )}
+          {destino === "CONTRATADO" && (
+            <>
+              {pedeData ? (
+                <>
+                  <label>
+                    Data de início *
+                    <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+                  </label>
+                  <div className="note">
+                    A vaga #{c.vagaDetalhe!.numero} fica <b>encerrada</b> no RH. O supervisor recebe o aviso e confirma a chegada na data de início.
+                  </div>
+                </>
+              ) : (
+                c.vagaDetalhe && (
+                  <div className="note">
+                    A vaga #{c.vagaDetalhe.numero} já tem contratado informado{c.vagaDetalhe.contratadoNome ? ` (${c.vagaDetalhe.contratadoNome})` : ""}; ela não muda.
+                  </div>
+                )
+              )}
+              <div className={c.fotoUrl ? "note" : "note w"}>
+                {c.fotoUrl ? "O pedido de crachá vai para o estoque com a foto." : "Sem foto: o pedido de crachá vai para o estoque sem foto. Dá para enviar a foto depois, na ficha."}
+              </div>
+            </>
+          )}
+          {erro && <p className="erro">{erro}</p>}
+          <div className="bar">
+            <button className="btn" onClick={aoFechar}>
+              Cancelar
+            </button>
+            <button className="btn p" disabled={!pode || ocupado} onClick={confirmar}>
+              {faltam.length ? "Avançar mesmo assim" : `Mover para ${nome}`}
+            </button>
+          </div>
+        </div>
+      )}
+    </Camada>
+  );
+}
+
+// Foto do colaborador (vai para o pedido de crachá do estoque).
+function FotoColaborador({ c, aoMudar }: { c: CandidatoDetalhe; aoMudar: (d: CandidatoDetalhe) => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const entrada = useRef<HTMLInputElement>(null);
+  const enviar = async (arquivo: File) => {
+    setOcupado(true);
+    setErro(null);
+    try {
+      const fd = new FormData();
+      fd.append("arquivo", arquivo);
+      aoMudar(await apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${c.id}/foto`, { method: "POST", body: fd }));
+    } catch (e: any) {
+      setErro(e.message);
+    } finally {
+      setOcupado(false);
+      if (entrada.current) entrada.current.value = "";
+    }
+  };
+  const remover = async () => {
+    setOcupado(true);
+    setErro(null);
+    try {
+      aoMudar(await apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${c.id}/foto`, { method: "DELETE" }));
+    } catch (e: any) {
+      setErro(e.message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+  return (
+    <div className="panel" style={{ margin: "14px 0", opacity: ocupado ? 0.6 : 1 }}>
+      <h2>Foto do colaborador (crachá)</h2>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        {c.fotoUrl ? (
+          <a href={c.fotoUrl} target="_blank" rel="noreferrer">
+            <img src={c.fotoUrl} alt={`Foto de ${c.nome}`} className="uz-manter-cor" style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 10, border: "1px solid var(--ln)" }} />
+          </a>
+        ) : (
+          <div style={{ width: 84, height: 84, borderRadius: 10, border: "1px dashed var(--ln)", display: "grid", placeItems: "center", fontSize: 12 }} className="mut">
+            sem foto
+          </div>
+        )}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <input ref={entrada} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && enviar(e.target.files[0])} />
+          <button className="btn" disabled={ocupado} onClick={() => entrada.current?.click()}>
+            {c.fotoUrl ? "Trocar foto" : "Enviar foto"}
+          </button>
+          {c.fotoUrl && (
+            <button className="lnk" style={{ color: "var(--rd)", fontSize: 13 }} disabled={ocupado} onClick={remover}>
+              Remover foto
+            </button>
+          )}
+        </div>
+      </div>
+      <small className="mut">Selfie com fundo branco ou neutro. Quando o candidato vai para Contratado, a foto segue para o estoque fazer o crachá.</small>
+      {c.cracha && (
+        <div style={{ marginTop: 8, fontSize: 13 }}>
+          Crachá: <b style={{ color: c.cracha.status === "FEITO" ? "var(--ok)" : "var(--wn)" }}>{c.cracha.status === "FEITO" ? `feito${c.cracha.feitoPorNome ? ` por ${c.cracha.feitoPorNome}` : ""}` : "pedido ao estoque (pendente)"}</b>
+          {!c.cracha.temFoto && c.cracha.status === "PENDENTE" ? " · ainda sem foto" : ""}
+        </div>
+      )}
+      {erro && <p className="erro">{erro}</p>}
+    </div>
+  );
+}
+
 function Ficha({
   id,
   opcoes,
@@ -166,6 +374,7 @@ function Ficha({
   const [agendar, setAgendar] = useState(false);
   const [confirmarExcluir, setConfirmarExcluir] = useState(false);
   const [contratado, setContratado] = useState<{ previsao: string; enviado: boolean } | null>(null);
+  const [moverPara, setMoverPara] = useState<Etapa | null>(null);
 
   const aplicar = (d: CandidatoDetalhe) => {
     setC(d);
@@ -232,6 +441,16 @@ function Ficha({
   const whats = linkWhats(c.telefoneDigitos);
   const idx = ETAPAS.indexOf(c.etapa);
   const feitos = c.checklist.filter((i) => i.feito).length;
+  const documentos = c.documentos ?? [];
+  const docsFeitos = documentos.filter((d) => d.feito).length;
+  const mostraDocs = documentos.length > 0 && (c.etapa === "PROPOSTA" || c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO");
+  const meuTelefoneDig = (equipe?.membros.find((m) => m.id === meuId())?.telefone ?? "").replace(/\D/g, "");
+  const meuTelefone = meuTelefoneDig.length === 11 ? `(${meuTelefoneDig.slice(0, 2)}) ${meuTelefoneDig.slice(2, 7)}-${meuTelefoneDig.slice(7)}` : meuTelefoneDig || null;
+  const pedirMover = (destino: Etapa) => {
+    if (destino === c.etapa) return;
+    if (precisaJanela({ etapa: c.etapa, documentosFeitos: docsFeitos, documentosTotal: documentos.length }, destino)) setMoverPara(destino);
+    else alterar({ etapa: destino });
+  };
 
   return (
     <Camada aoFechar={aoFechar}>
@@ -265,7 +484,7 @@ function Ficha({
               Origem
               <select value={dados.origem} onChange={(e) => setDados({ ...dados, origem: e.target.value })}>
                 <option value="">—</option>
-                {opcoes.origens.map((o) => (
+                {(dados.origem && !opcoes.origens.includes(dados.origem) ? [dados.origem, ...opcoes.origens] : opcoes.origens).map((o) => (
                   <option key={o}>{o}</option>
                 ))}
               </select>
@@ -283,18 +502,50 @@ function Ficha({
           <p>
             {c.email || "—"}
             <br />
-            {c.telefone || "—"}
+            {whats ? (
+              <a href={whats} target="_blank" rel="noreferrer" title="Abrir no WhatsApp" style={{ color: "var(--ok)", fontWeight: 700 }}>
+                {c.telefone} · WhatsApp
+              </a>
+            ) : (
+              c.telefone || "—"
+            )}
             <br />
             {whats && (
-              <a href={whats} target="_blank" rel="noreferrer" style={{ color: "var(--ok)", fontWeight: 700, marginRight: 12 }}>
-                Abrir WhatsApp
-              </a>
+              <small className="mut" style={{ display: "block", margin: "2px 0 6px" }}>
+                Abre no WhatsApp conectado neste aparelho{meuTelefone ? ` (o seu: ${meuTelefone})` : ""}.
+              </small>
             )}
             <button className="lnk" style={{ display: "inline", color: "var(--ac)", fontSize: 13 }} onClick={() => setEditando(true)}>
               Editar dados
             </button>
           </p>
         )}
+
+        {c.etapa === "REPROVADO" && (
+          <div className="note w" style={{ margin: "12px 0 0" }}>
+            <b>Reprovado{c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}</b>
+            {c.reprovadoMotivo ? <div style={{ whiteSpace: "pre-wrap" }}>{c.reprovadoMotivo}</div> : null}
+          </div>
+        )}
+
+        {mostraDocs && (
+          <div className="panel" style={{ margin: "14px 0" }}>
+            <h2>
+              Documentos da proposta · {docsFeitos}/{documentos.length}
+            </h2>
+            {docsFeitos < documentos.length && (
+              <small style={{ color: "var(--wn)", display: "block", marginBottom: 4 }}>Faltam {documentos.length - docsFeitos}. Ao avançar sem eles, o sistema avisa.</small>
+            )}
+            {documentos.map((d) => (
+              <label key={d.chave} style={{ display: "flex", gap: 8, alignItems: "center", margin: "5px 0", fontSize: 14, cursor: "pointer" }}>
+                <input type="checkbox" style={{ width: "auto" }} checked={d.feito} onChange={(e) => alterar({ checklist: { item: d.chave, feito: e.target.checked } })} />
+                {d.nome}
+              </label>
+            ))}
+          </div>
+        )}
+
+        {idx >= 3 && c.etapa !== "REPROVADO" && <FotoColaborador c={c} aoMudar={(d) => { aplicar(d); aoMudar(); }} />}
 
         {(c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO") && (
           <div className="panel" style={{ margin: "14px 0" }}>
@@ -318,7 +569,7 @@ function Ficha({
         <div className="fl">
           <label>
             Mover para etapa
-            <select value={c.etapa} onChange={(e) => alterar({ etapa: e.target.value })}>
+            <select value={c.etapa} onChange={(e) => pedirMover(e.target.value as Etapa)}>
               {opcoes.etapas.map((e) => (
                 <option key={e.valor} value={e.valor}>
                   {e.rotulo}
@@ -430,6 +681,19 @@ function Ficha({
           aoFechar={() => setMsg(false)}
           aoMudar={() => {
             carregar();
+            aoMudar();
+          }}
+        />
+      )}
+      {moverPara && (
+        <MoverJanela
+          id={c.id}
+          destino={moverPara}
+          opcoes={opcoes}
+          aoFechar={() => setMoverPara(null)}
+          aoMovido={(d) => {
+            setMoverPara(null);
+            aplicar(d);
             aoMudar();
           }}
         />
@@ -1353,6 +1617,7 @@ export default function Recrutamento() {
   const [ordemVer, setOrdemVer] = useState<string | null>(null);
   const [ordemForm, setOrdemForm] = useState<OrdemImplantacao | null | "nova">(null);
   const [over, setOver] = useState<Etapa | null>(null);
+  const [moverJ, setMoverJ] = useState<{ id: string; destino: Etapa } | null>(null);
   const [toasts, setToasts] = useState<{ id: string; titulo: string; texto: string }[]>([]);
   const avisados = useRef(new Set<string>());
   // Google Meet (12/2026)
@@ -1619,6 +1884,10 @@ export default function Recrutamento() {
   const mover = async (id: string, etapa: Etapa) => {
     const c = cands.find((x) => x.id === id);
     if (!c || c.etapa === etapa) return;
+    if (precisaJanela(c, etapa)) {
+      setMoverJ({ id, destino: etapa });
+      return;
+    }
     setCands((l) => l.map((x) => (x.id === id ? { ...x, etapa, diasSemAtualizar: 0, parado: false } : x)));
     try {
       await apiRecrutamento(`/candidaturas/${id}`, json("PATCH", { etapa }));
@@ -1792,6 +2061,12 @@ export default function Recrutamento() {
             <b>{p?.vagasAbertas ?? "—"}</b>
             <span>vagas abertas</span>
           </div>
+          {p?.aguardandoSupervisor ? (
+            <div className="st">
+              <b>{p.aguardandoSupervisor}</b>
+              <span>encerradas, aguardando o supervisor confirmar</span>
+            </div>
+          ) : null}
           {p?.slaAbertas && (
             <div className="st">
               <b style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
@@ -1953,6 +2228,15 @@ export default function Recrutamento() {
       setErro(x.message);
     }
   };
+  const naoCompareceu = async (e: ItemAgenda) => {
+    try {
+      await apiRecrutamento(`/agenda/${e.id}`, json("PATCH", { naoCompareceu: true }));
+      carregarAgenda();
+      carregarResumo();
+    } catch (x: any) {
+      setErro(x.message);
+    }
+  };
   const [apagar, setApagar] = useState<string | null>(null);
   const delAgenda = async (e: ItemAgenda) => {
     if (apagar !== e.id) return setApagar(e.id);
@@ -2059,8 +2343,8 @@ export default function Recrutamento() {
           <h2 style={{ textTransform: "capitalize" }}>{rotuloDia(ad)}</h2>
           {l.length ? (
             l.map((e) => {
-              const status = e.cancelado ? "Cancelada" : e.concluido ? "Concluída" : e.conviteEnviadoEm ? "Convite enviado" : "Agendada";
-              const corStatus = e.cancelado ? "#ef4444" : e.concluido ? "var(--mut)" : e.conviteEnviadoEm ? "#16a34a" : "var(--ac)";
+              const status = e.cancelado ? "Cancelada" : e.naoCompareceu ? "Não compareceu" : e.concluido ? "Concluída" : e.conviteEnviadoEm ? "Convite enviado" : "Agendada";
+              const corStatus = e.cancelado || e.naoCompareceu ? "#ef4444" : e.concluido ? "var(--mut)" : e.conviteEnviadoEm ? "#16a34a" : "var(--ac)";
               const ativo = !e.cancelado && !e.concluido;
               return (
                 <div key={e.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--ln)" }}>
@@ -2076,7 +2360,7 @@ export default function Recrutamento() {
                         </button>
                       )}
                     </div>
-                    {(e.online || e.cancelado) && (
+                    {(e.online || e.cancelado || e.naoCompareceu) && (
                       <span className="pill" style={{ color: corStatus, borderColor: corStatus }}>
                         {status}
                       </span>
@@ -2085,6 +2369,11 @@ export default function Recrutamento() {
                     {!e.cancelado && (
                       <button className="btn" onClick={() => fazerAgenda(e)}>
                         {e.concluido ? "Reabrir" : "Concluir"}
+                      </button>
+                    )}
+                    {ativo && e.tipo === "COMPROMISSO" && (
+                      <button className="btn" style={{ color: "#ef4444" }} onClick={() => naoCompareceu(e)} title="O candidato não veio: fecha o compromisso e registra na ficha">
+                        Não compareceu
                       </button>
                     )}
                     {ativo && (
@@ -2292,7 +2581,11 @@ export default function Recrutamento() {
                     </div>
                   )}
                   <br />
-                  {c.etapa !== "CONTRATADO" && c.parado ? (
+                  {c.etapa === "REPROVADO" ? (
+                    <span className="tag w" title={c.reprovadoMotivo ?? undefined}>
+                      Reprovado{c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}
+                    </span>
+                  ) : c.etapa !== "CONTRATADO" && c.parado ? (
                     <span className="tag w">Parado {ago(c.diasSemAtualizar)}</span>
                   ) : c.etapa === "CONTRATADO" ? (
                     <span className="tag o">Contratado</span>
@@ -2390,7 +2683,7 @@ export default function Recrutamento() {
                       <br />
                       <small className="mut">
                         #{v.numero}
-                        {ATIVAS.includes(v.status) ? "" : " · encerrada"}
+                        {vagaEncerradaRh(v.status) ? " · encerrada (aguardando o supervisor confirmar)" : ATIVAS.includes(v.status) ? "" : " · encerrada"}
                       </small>
                       {v.sla && (
                         <div style={{ marginTop: 4 }}>
@@ -2581,7 +2874,13 @@ export default function Recrutamento() {
                     <td>
                       <b>{c.nome}</b>
                       <br />
-                      <small className="mut">{c.telefone}</small>
+                      {linkWhats(c.telefone) ? (
+                        <a href={linkWhats(c.telefone)!} target="_blank" rel="noreferrer" title="Abrir no WhatsApp" style={{ color: "var(--ok)", fontSize: 12, fontWeight: 700 }}>
+                          {c.telefone}
+                        </a>
+                      ) : (
+                        <small className="mut">{c.telefone}</small>
+                      )}
                     </td>
                     <td>
                       <select
@@ -3032,6 +3331,18 @@ export default function Recrutamento() {
         />
       )}
       {ficha && opcoes && <Ficha id={ficha} opcoes={opcoes} equipe={equipe} aoFechar={() => setFicha(null)} aoMudar={aoMudar} />}
+      {moverJ && opcoes && (
+        <MoverJanela
+          id={moverJ.id}
+          destino={moverJ.destino}
+          opcoes={opcoes}
+          aoFechar={() => setMoverJ(null)}
+          aoMovido={() => {
+            setMoverJ(null);
+            aoMudar();
+          }}
+        />
+      )}
       {novoC && opcoes && (
         <NovoCandidato
           vagas={vagasAtivas}
