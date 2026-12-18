@@ -61,6 +61,7 @@ const GRUPOS_ADMIN: Grupo[] = [
     itens: [
       { rota: "/estoque/dashboard", rotulo: "Dashboard do estoque" },
       { rota: "/estoque/requisicoes", rotulo: "Requisições" },
+      { rota: "/estoque/crachas", rotulo: "Crachás" },
       { rota: "/estoque/uniformes", rotulo: "Uniformes, materiais e saldo" },
       { rota: "/estoque/entradas", rotulo: "Entradas" },
       { rota: "/estoque/saidas", rotulo: "Saídas" },
