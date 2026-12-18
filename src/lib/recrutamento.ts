@@ -39,6 +39,7 @@ export interface VagaRecrutamento {
   turno: string | null;
   status: string;
   tipo: string;
+  colaboradorAtualNome?: string | null;
   solicitanteNome: string;
   rhResponsavelNome: string | null;
   rhResponsavelId: string | null;
@@ -65,7 +66,7 @@ export interface CandidatoLista {
   email: string | null;
   origem: string | null;
   vagaId: string;
-  vaga: { numero: number; postoNome: string; funcao: string; status: string; sla?: Sla | null } | null;
+  vaga: { numero: number; postoNome: string; funcao: string; status: string; colaboradorAtualNome?: string | null; sla?: Sla | null } | null;
   etapa: Etapa;
   statusContato: StatusContato;
   avaliacao: number | null;
@@ -102,6 +103,8 @@ export interface CandidatoDetalhe extends CandidatoLista {
     plantao: string | null;
     status: string;
     solicitanteNome: string;
+    tipo?: string;
+    colaboradorAtualNome?: string | null;
     contratadoNome: string | null;
     previsaoInicio: string | null;
   } | null;
