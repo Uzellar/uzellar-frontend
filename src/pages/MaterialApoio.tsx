@@ -7,7 +7,8 @@ import { mensagemErro } from "../lib/mapaRonda";
 // Material de apoio (11/2026). O Administrador Master cria pastas,
 // escolhe quem vê (todos os supervisores ou alguns) e envia arquivos.
 // O supervisor vê só as pastas liberadas para ele, abre e baixa; o que
-// ele ainda não abriu aparece como "Novo".
+// ele ainda não abriu aparece como "Novo". Desde 12/2026 o supervisor
+// também cria pastas, envia arquivos e exclui só os que ele enviou.
 
 const BASE = `${API_URL}/api/material-apoio`;
 const TAMANHO_MAXIMO = 50 * 1024 * 1024;
@@ -34,6 +35,8 @@ interface Arquivo {
   criadoEm: string;
   novo: boolean;
   visualizacoes?: number;
+  enviadoPor?: string | null;
+  podeExcluir?: boolean;
 }
 
 interface Supervisor {
@@ -95,15 +98,17 @@ function Selo({ texto }: { texto: string }) {
   );
 }
 
-// ---------- Formulário de pasta (Master) ----------
+// ---------- Formulário de pasta (Master cria e edita; supervisor só cria) ----------
 
 function FormPasta({
   supervisores,
   inicial,
   aoSalvar,
   aoCancelar,
+  master,
 }: {
   supervisores: Supervisor[];
+  master: boolean;
   inicial?: Pasta;
   aoSalvar: () => void;
   aoCancelar: () => void;
@@ -120,7 +125,7 @@ function FormPasta({
   const salvar = async () => {
     setErro(null);
     if (!nome.trim()) return setErro("Informe o nome da pasta.");
-    if (!todos && escolhidos.length === 0) return setErro("Escolha pelo menos um supervisor.");
+    if (master && !todos && escolhidos.length === 0) return setErro("Escolha pelo menos um supervisor.");
     setSalvando(true);
     try {
       const corpo = JSON.stringify({ nome: nome.trim(), descricao: descricao.trim(), todosSupervisores: todos, usuarioIds: todos ? [] : escolhidos });
@@ -146,6 +151,7 @@ function FormPasta({
         <label className="flex items-center gap-2 text-sm text-white">
           <input type="radio" checked={!todos} onChange={() => setTodos(false)} /> Escolher supervisores
         </label>
+        {!master && !todos && <p className="text-xs text-white/50 m-0 pl-6">Você sempre vê as pastas que criar. Escolha quem mais pode ver (ou nenhum, para ficar só com você).</p>}
         {!todos && (
           <div className="flex flex-wrap gap-2 pl-6">
             {supervisores.length === 0 && <p className="text-xs text-white/50 m-0">Nenhum supervisor ativo cadastrado.</p>}
@@ -179,7 +185,7 @@ function FormPasta({
   );
 }
 
-// ---------- Envio de arquivos (Master) ----------
+// ---------- Envio de arquivos (Master e supervisor) ----------
 
 // Um arquivo por vez, com barra de progresso (XMLHttpRequest, porque o
 // fetch não informa o andamento do envio).
@@ -311,8 +317,8 @@ export default function MaterialApoio() {
 
   useEffect(() => {
     carregarPastas();
-    if (master) api<Supervisor[]>("/supervisores").then(setSupervisores).catch(() => setSupervisores([]));
-  }, [carregarPastas, master]);
+    api<Supervisor[]>("/supervisores").then(setSupervisores).catch(() => setSupervisores([]));
+  }, [carregarPastas]);
 
   const abrirPasta = (p: Pasta) => {
     setErro(null);
@@ -343,7 +349,7 @@ export default function MaterialApoio() {
   };
 
   const excluirArquivo = async (a: Arquivo) => {
-    if (!window.confirm(`Excluir o arquivo "${a.nome}"? Os supervisores deixam de ver na hora.`)) return;
+    if (!window.confirm(`Excluir o arquivo "${a.nome}"? Ninguém mais vai conseguir ver. Não dá para desfazer.`)) return;
     try {
       await api(`/arquivos/${a.id}`, { method: "DELETE" }, "Não foi possível excluir.");
       if (pastaAberta) carregarArquivos(pastaAberta.id);
@@ -390,18 +396,19 @@ export default function MaterialApoio() {
                 <div>
                   <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Material de apoio</p>
                   <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
-                    {master ? "Pastas e arquivos para os supervisores abrirem e baixarem." : "Materiais enviados pela administração. Toque no arquivo para abrir ou baixar."}
+                    {master ? "Pastas e arquivos para os supervisores abrirem e baixarem." : "Materiais da equipe. Toque no arquivo para abrir ou baixar, ou envie os seus."}
                   </p>
                 </div>
-                {master && formulario === null && (
+                {formulario === null && (
                   <button type="button" onClick={() => setFormulario("nova")} className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold">
                     + Nova pasta
                   </button>
                 )}
               </div>
 
-              {master && formulario === "nova" && (
+              {formulario === "nova" && (
                 <FormPasta
+                  master={master}
                   supervisores={supervisores}
                   aoCancelar={() => setFormulario(null)}
                   aoSalvar={() => {
@@ -414,7 +421,7 @@ export default function MaterialApoio() {
               {erro && <p className="text-sm text-red-400">{erro}</p>}
               {pastas === null && !erro && <p className="text-sm text-white/50">Carregando...</p>}
               {pastas?.length === 0 && (
-                <p className="text-sm text-white/50">{master ? "Nenhuma pasta criada ainda. Use \"+ Nova pasta\"." : "Nenhum material disponível para você ainda."}</p>
+                <p className="text-sm text-white/50">{master ? "Nenhuma pasta criada ainda. Use \"+ Nova pasta\"." : "Nenhum material disponível para você ainda. Use \"+ Nova pasta\" para criar a sua."}</p>
               )}
 
               <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
@@ -463,6 +470,7 @@ export default function MaterialApoio() {
 
               {master && formulario === "editar" && (
                 <FormPasta
+                  master={master}
                   supervisores={supervisores}
                   inicial={pastaAberta}
                   aoCancelar={() => setFormulario(null)}
@@ -478,7 +486,7 @@ export default function MaterialApoio() {
                 />
               )}
 
-              {master && <EnvioArquivos pastaId={pastaAberta.id} aoTerminar={() => carregarArquivos(pastaAberta.id)} />}
+              <EnvioArquivos pastaId={pastaAberta.id} aoTerminar={() => carregarArquivos(pastaAberta.id)} />
 
               {erro && <p className="text-sm text-red-400">{erro}</p>}
 
@@ -513,6 +521,7 @@ export default function MaterialApoio() {
                       </p>
                       <p className="m-0 text-xs text-white/40">
                         {tamanhoLegivel(a.tamanho)} · {new Date(a.criadoEm).toLocaleDateString("pt-BR")}
+                        {a.enviadoPor ? ` · enviado por ${a.enviadoPor}` : ""}
                         {master && a.visualizacoes !== undefined ? ` · aberto por ${a.visualizacoes} supervisor${a.visualizacoes === 1 ? "" : "es"}` : ""}
                       </p>
                     </button>
@@ -520,7 +529,7 @@ export default function MaterialApoio() {
                       <button type="button" onClick={() => abrir(a)} className="h-8 px-3 rounded-lg bg-white/10 text-white text-xs font-semibold">
                         Abrir / baixar
                       </button>
-                      {master && (
+                      {(master || a.podeExcluir) && (
                         <button type="button" onClick={() => excluirArquivo(a)} className="h-8 px-3 rounded-lg border border-red-500/40 text-red-300 text-xs">
                           Excluir
                         </button>
