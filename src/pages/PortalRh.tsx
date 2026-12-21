@@ -1,9 +1,10 @@
 import SlaSelo from "../components/SlaSelo";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import NavAdmin from "../components/NavAdmin";
 import AvisosCelular from "../components/AvisosCelular";
+import { normalizarBusca } from "../components/SeletorCondominio";
 import { CORES, FONTES, estiloBotaoPrimario, estiloBotaoSecundario, estiloCartaoVidro } from "../theme";
 import { ehAdminMaster } from "../lib/api";
 import {
@@ -117,6 +118,122 @@ function EscolhaComOutro({ opcoes, valor, onChange, placeholder }: { opcoes: str
   );
 }
 
+// Campo que sugere enquanto a pessoa digita (ignora acentos). Com "livre",
+// aceita também um nome que não está na lista (id vazio).
+interface Sugestao {
+  id: string;
+  nome: string;
+  detalhe?: string;
+}
+function CampoSugestao({ nomeCampo, opcoes, valor, texto, onTexto, onChange, placeholder, vazio, livre = false }: {
+  nomeCampo: string;
+  opcoes: Sugestao[];
+  valor: string;
+  texto: string;
+  onTexto: (t: string) => void;
+  onChange: (id: string) => void;
+  placeholder: string;
+  vazio: string;
+  livre?: boolean;
+}) {
+  // No campo livre nada vem marcado: Enter só escolhe depois das setas.
+  const inicial = livre ? -1 : 0;
+  const [aberto, setAberto] = useState(false);
+  const [marcado, setMarcado] = useState(inicial);
+  const idLista = useId();
+
+  const sugestoes = useMemo(() => {
+    const palavras = normalizarBusca(texto).split(/\s+/).filter(Boolean);
+    if (valor || !palavras.length) return opcoes;
+    return opcoes.filter((p) => {
+      const nome = normalizarBusca(p.nome);
+      return palavras.every((x) => nome.includes(x));
+    });
+  }, [texto, opcoes, valor]);
+
+  const escolher = (p: Sugestao) => {
+    onTexto(p.nome);
+    setAberto(false);
+    onChange(p.id);
+  };
+
+  const mover = (para: number) => {
+    setAberto(true);
+    setMarcado(para);
+    document.getElementById(`${idLista}-${para}`)?.scrollIntoView({ block: "nearest" });
+  };
+
+  // A lista abre por cima (absolute): se empurrasse o formulário, ao fechar
+  // o clique num botão de baixo cairia fora dele.
+  return (
+    <div style={{ position: "relative" }}>
+      <input
+        style={{ ...campo, borderColor: valor ? "rgba(74,222,128,0.5)" : aberto ? CORES.vermelhoBorda : CORES.borda }}
+        value={texto}
+        placeholder={placeholder}
+        maxLength={120}
+        autoComplete="off"
+        role="combobox"
+        aria-label={nomeCampo}
+        aria-expanded={aberto}
+        aria-controls={idLista}
+        onFocus={(e) => {
+          e.target.select();
+          setMarcado(inicial);
+          setAberto(true);
+        }}
+        onClick={() => setAberto(true)}
+        onBlur={() => setAberto(false)}
+        onChange={(e) => {
+          onTexto(e.target.value);
+          setMarcado(inicial);
+          setAberto(true);
+          if (valor) onChange("");
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            mover(Math.min(marcado + 1, sugestoes.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            mover(Math.max(marcado - 1, 0));
+          } else if (e.key === "Enter" && aberto) {
+            e.preventDefault();
+            if (sugestoes[marcado]) escolher(sugestoes[marcado]);
+            else if (livre) setAberto(false);
+          } else if (e.key === "Escape") {
+            setAberto(false);
+          }
+        }}
+      />
+      {aberto && opcoes.length > 0 && (
+        <div id={idLista} role="listbox" onMouseDown={(e) => e.preventDefault()} style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 20, boxShadow: "0 16px 40px rgba(0,0,0,0.5)", marginTop: 4, maxHeight: 230, overflowY: "auto", background: CORES.superficie2, border: `1px solid ${CORES.borda}`, borderRadius: 8 }}>
+          {sugestoes.length === 0 ? (
+            <p style={{ fontSize: 12, color: CORES.textoMuted, padding: "10px 12px", margin: 0 }}>{vazio}</p>
+          ) : (
+            sugestoes.map((p, i) => (
+              <button
+                key={p.id}
+                id={`${idLista}-${i}`}
+                type="button"
+                role="option"
+                aria-selected={p.id === valor}
+                tabIndex={-1}
+                onMouseEnter={() => setMarcado(i)}
+                onClick={() => escolher(p)}
+                style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 12px", border: "none", background: i === marcado ? CORES.vermelhoSuave : "transparent", color: CORES.texto, fontSize: 13, fontFamily: FONTES.corpo, cursor: "pointer" }}
+              >
+                {p.nome}
+                {p.detalhe && <span style={{ color: CORES.textoMuted, fontSize: 12 }}> — {p.detalhe}</span>}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Botoes<T extends string>({ opcoes, valor, onChange }: { opcoes: [T, string][]; valor: T | null; onChange: (v: T) => void }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -162,8 +279,8 @@ function plantaoTexto(p: string | null) {
 
 function NovaVaga({ opcoes, aoFechar, aoCriar }: { opcoes: OpcoesRh; aoFechar: () => void; aoCriar: (v: Vaga) => void }) {
   const [postos, setPostos] = useState<{ id: string; nome: string }[]>([]);
-  const [busca, setBusca] = useState("");
   const [postoId, setPostoId] = useState("");
+  const [postoTexto, setPostoTexto] = useState("");
   const [tipo, setTipo] = useState<TipoVaga | null>(null);
   const [colaboradores, setColaboradores] = useState<ColaboradorPosto[]>([]);
   const [colaboradorId, setColaboradorId] = useState("");
@@ -184,15 +301,17 @@ function NovaVaga({ opcoes, aoFechar, aoCriar }: { opcoes: OpcoesRh; aoFechar: (
 
   useEffect(() => {
     setColaboradores([]);
+    // Trocou o posto: tira a pessoa escolhida no posto anterior.
+    if (colaboradorId) setColaboradorNome("");
     setColaboradorId("");
     if (!postoId) return;
     apiRh<ColaboradorPosto[]>(`/postos/${postoId}/colaboradores`).then(setColaboradores).catch(() => setColaboradores([]));
   }, [postoId]);
 
-  const postosFiltrados = useMemo(() => {
-    const t = busca.trim().toLowerCase();
-    return t ? postos.filter((p) => p.nome.toLowerCase().includes(t)) : postos;
-  }, [busca, postos]);
+  const sugestoesColaborador = useMemo(
+    () => colaboradores.map((c) => ({ id: c.id, nome: c.nome, detalhe: `${c.funcao || c.area}${c.turno === "NOTURNO" ? " (noturno)" : c.turno === "DIURNO" ? " (diurno)" : ""}` })),
+    [colaboradores],
+  );
 
   const escolherColaborador = (id: string) => {
     setColaboradorId(id);
@@ -208,7 +327,7 @@ function NovaVaga({ opcoes, aoFechar, aoCriar }: { opcoes: OpcoesRh; aoFechar: (
 
   const pedePlantao = ehControlador(funcao) && /12\s*x\s*36/i.test(escala);
   const faltando =
-    !postoId ? "Escolha o posto." :
+    !postoId ? "Escolha o posto na lista de sugestões." :
     !tipo ? "Escolha o tipo da vaga." :
     tipo === "SUBSTITUICAO" && !colaboradorId && !colaboradorNome.trim() ? "Informe quem está saindo." :
     !funcao.trim() ? "Informe a função." :
@@ -258,15 +377,16 @@ function NovaVaga({ opcoes, aoFechar, aoCriar }: { opcoes: OpcoesRh; aoFechar: (
 
       <div style={bloco}>
         <span style={rotulo}>Posto *</span>
-        <input style={{ ...campo, marginBottom: 6 }} placeholder="🔍 Buscar posto..." value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <select style={campo} value={postoId} onChange={(e) => setPostoId(e.target.value)}>
-          <option value="">{postos.length ? "Escolha o posto..." : "Carregando postos..."}</option>
-          {postosFiltrados.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nome}
-            </option>
-          ))}
-        </select>
+        <CampoSugestao
+          nomeCampo="Posto"
+          opcoes={postos}
+          valor={postoId}
+          texto={postoTexto}
+          onTexto={setPostoTexto}
+          onChange={setPostoId}
+          placeholder={postos.length ? "🔍 Digite o nome ou o número do posto..." : "Carregando postos..."}
+          vazio="Nenhum posto encontrado."
+        />
       </div>
 
       <div style={bloco}>
@@ -277,18 +397,17 @@ function NovaVaga({ opcoes, aoFechar, aoCriar }: { opcoes: OpcoesRh; aoFechar: (
       {tipo === "SUBSTITUICAO" && (
         <div style={bloco}>
           <span style={rotulo}>Substituição: quem está saindo *</span>
-          {colaboradores.length > 0 ? (
-            <select style={campo} value={colaboradorId} onChange={(e) => (e.target.value ? escolherColaborador(e.target.value) : (setColaboradorId(""), setColaboradorNome("")))}>
-              <option value="">{postoId ? "Escolha o colaborador..." : "Escolha o posto primeiro"}</option>
-              {colaboradores.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome} — {c.funcao || c.area} {c.turno === "NOTURNO" ? "(noturno)" : c.turno === "DIURNO" ? "(diurno)" : ""}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input style={campo} value={colaboradorNome} onChange={(e) => setColaboradorNome(e.target.value)} placeholder="Nome de quem está saindo" maxLength={120} />
-          )}
+          <CampoSugestao
+            nomeCampo="Quem está saindo"
+            opcoes={sugestoesColaborador}
+            valor={colaboradorId}
+            texto={colaboradorNome}
+            onTexto={setColaboradorNome}
+            onChange={escolherColaborador}
+            placeholder={colaboradores.length ? "🔍 Digite o nome ou escolha na lista..." : "Digite o nome de quem está saindo"}
+            vazio="Não está na lista deste posto. Pode continuar: a vaga será aberta com o nome que você escreveu."
+            livre
+          />
           {colaboradorId && <p style={{ fontSize: 11, color: CORES.textoMuted, margin: "6px 0 0" }}>Função, escala e horário foram preenchidos com os dados da Confirmação de posto. Confira e corrija se precisar.</p>}
         </div>
       )}
