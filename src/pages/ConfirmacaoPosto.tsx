@@ -2729,6 +2729,17 @@ export default function ConfirmacaoPosto() {
   const [verExclusoes, setVerExclusoes] = useState(false);
   const [verDesativados, setVerDesativados] = useState(false);
   const [exclusoesPendentes, setExclusoesPendentes] = useState(0);
+  // Aba Limpeza só para o Admin Master e a supervisão da limpeza (12/2026):
+  // o servidor responde abaBloqueada para os demais.
+  const [semLimpeza, setSemLimpeza] = useState(false);
+  useEffect(() => {
+    if (ehAdminMaster()) return;
+    apiPostos<{ abaBloqueada?: boolean }>(`/lista?data=${hojeBrasilia()}&aba=LIMPEZA`)
+      .then((r) => {
+        if (r.abaBloqueada) setSemLimpeza(true);
+      })
+      .catch(() => undefined);
+  }, []);
   const contarExclusoes = useCallback(() => {
     if (!ehAdminMaster()) return;
     apiPostos<{ id: string }[]>("/exclusoes?status=PENDENTE")
@@ -2751,7 +2762,12 @@ export default function ConfirmacaoPosto() {
 
   const carregarPostos = useCallback(async () => {
     try {
-      const r = await apiPostos<{ postos: PostoResumo[] }>(`/lista?data=${data}&aba=${aba}`, {}, "Não foi possível carregar os postos.");
+      const r = await apiPostos<{ postos: PostoResumo[]; abaBloqueada?: boolean }>(`/lista?data=${data}&aba=${aba}`, {}, "Não foi possível carregar os postos.");
+      if (r.abaBloqueada) {
+        setSemLimpeza(true);
+        setAba("DIURNO");
+        return;
+      }
       setPostos(r.postos);
       setErro(null);
     } catch (e) {
@@ -3116,7 +3132,7 @@ export default function ConfirmacaoPosto() {
           <AvisoNotificacoes />
 
           <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-            {ABAS.map((a) => {
+            {ABAS.filter((a) => !(semLimpeza && a.aba === "LIMPEZA")).map((a) => {
               const ativa = a.aba === aba;
               return (
                 <button
