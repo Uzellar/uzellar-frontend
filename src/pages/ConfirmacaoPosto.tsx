@@ -1308,18 +1308,18 @@ function JanelaCadastro({
     });
   };
 
-  // Excluir do posto: Admin Master direto; supervisor vira pedido para o Master (11/2026).
+  // Excluir do posto (12/2026): supervisor e Admin Master excluem direto;
+  // o motivo é obrigatório e fica registrado no histórico do posto.
   const retirarDoPosto = async () => {
     if (!linha) return;
-    if (!ehAdminMaster() && !motivo.trim()) return setErro("Informe o motivo para o Admin Master avaliar.");
+    if (!motivo.trim()) return setErro("Informe o motivo da exclusão.");
     setErro(null);
     setSalvando(true);
     try {
-      const r = await apiPostos<{ pendente?: boolean }>(`/colaboradores/${linha.id}/remover`, {
+      await apiPostos(`/colaboradores/${linha.id}/remover`, {
         method: "POST",
-        body: JSON.stringify({ ultimoDia, ...(motivo.trim() ? { motivo: motivo.trim() } : {}) }),
+        body: JSON.stringify({ ultimoDia, motivo: motivo.trim() }),
       });
-      if (r?.pendente) alert("Pedido de exclusão enviado. A pessoa só sai do posto depois que o Admin Master autorizar.");
       onSalvo();
     } catch (e) {
       setErro((e as Error).message);
@@ -1381,7 +1381,7 @@ function JanelaCadastro({
           </button>
           {linha && (
             <button type="button" onClick={() => setRetirar(true)} className="w-full h-10 mt-2 text-xs text-white/50 underline">
-              {ehAdminMaster() ? "🗑 Excluir do posto" : "🗑 Pedir exclusão do posto ao Admin Master"}
+              🗑 Excluir do posto
             </button>
           )}
           {linha && (!ehReserva || (linha.remanejadoDe && !linha.remanejadoDe.reserva)) && (
@@ -1406,16 +1406,16 @@ function JanelaCadastro({
       {retirar && linha && (
         <>
           <p className="text-xs text-white/60 m-0">
-            Use só quando o posto for reduzido. Para trocar a pessoa, use o botão <b>Recolhimento</b>.
-            {!ehAdminMaster() && " O pedido vai para o Admin Master autorizar; a pessoa só sai do posto depois da autorização."}
+            Use só quando a pessoa não deve mais aparecer neste posto (ex.: posto reduzido, cadastro errado). Para trocar a pessoa, use o botão <b>Recolhimento</b>.
+            A pessoa aparece até o último dia informado e some do posto a partir do dia seguinte. O motivo fica registrado no histórico.
           </p>
           <Rotulo>Último dia no posto</Rotulo>
           <input type="date" value={ultimoDia} onChange={(e) => setUltimoDia(e.target.value)} className={estiloCampo} style={{ colorScheme: "dark" }} />
-          <Rotulo>{ehAdminMaster() ? "Motivo (opcional)" : "Motivo (obrigatório)"}</Rotulo>
+          <Rotulo>Motivo (obrigatório)</Rotulo>
           <input value={motivo} onChange={(e) => setMotivo(e.target.value)} className={estiloCampo} maxLength={300} />
           {erro && <p className="text-sm text-red-400 mt-3 mb-0">{erro}</p>}
           <button type="button" disabled={salvando} onClick={retirarDoPosto} className="w-full h-12 rounded-full mt-4 text-white font-bold" style={{ background: CORES.vermelho, opacity: salvando ? 0.6 : 1 }}>
-            {salvando ? "Salvando..." : ehAdminMaster() ? "Excluir do posto" : "Enviar pedido ao Admin Master"}
+            {salvando ? "Salvando..." : "Excluir do posto"}
           </button>
           <button type="button" onClick={() => setRetirar(false)} className="w-full h-10 mt-2 text-xs text-white/50 underline">
             Voltar
