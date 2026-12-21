@@ -252,6 +252,11 @@ function NovaVaga({ opcoes, aoFechar, aoCriar }: { opcoes: OpcoesRh; aoFechar: (
   return (
     <Janela titulo="Abrir vaga" aoFechar={aoFechar} largura={640}>
       <div style={bloco}>
+        <span style={rotulo}>Data de abertura</span>
+        <div style={{ ...campo, display: "flex", alignItems: "center", opacity: 0.8 }}>{new Date().toLocaleDateString("pt-BR")} <span style={{ fontSize: 11, color: CORES.textoMuted, marginLeft: 8 }}>(automática — dia do envio)</span></div>
+      </div>
+
+      <div style={bloco}>
         <span style={rotulo}>Posto *</span>
         <input style={{ ...campo, marginBottom: 6 }} placeholder="🔍 Buscar posto..." value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select style={campo} value={postoId} onChange={(e) => setPostoId(e.target.value)}>
