@@ -106,3 +106,11 @@
 .ut .rep > b { color: var(--rd); font-size: 14px; }
 .ut .rep small { display: block; color: var(--mut); }
 .ut .conv { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 6px; }
+/* Lista de Vagas: filtros, andamento e quem está sendo substituído. */
+.ut .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ln); background: var(--sf); border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ut .chip.on { border-color: var(--ac); background: var(--acs); color: var(--ac); }
+.ut .etps { display: flex; flex-wrap: wrap; gap: 4px; }
+.ut .etps > span { font-size: 12px; background: var(--bg); border: 1px solid var(--ln); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.ut .etps > span.ok { background: var(--oks); color: var(--ok); border-color: transparent; }
+.ut .subst { display: block; color: #b45309; font-weight: 800; }
+.ut[data-theme="dark"] .subst { color: #f59e0b; }

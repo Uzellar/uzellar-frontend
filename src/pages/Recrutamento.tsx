@@ -57,9 +57,9 @@ const REPROVADO_POR_PADRAO: { valor: ReprovadoPor; rotulo: string }[] = [
 ];
 
 // Mover precisa de janela: Reprovado (motivo + quem), Declinou (motivo), Contratado (data de
-// início, crachá) e Admissão/Contratado com documentos faltando (aviso).
+// início, crachá) e Admissão (data de início; avisa os documentos que faltam).
 function precisaJanela(c: { etapa: Etapa; documentosFeitos?: number; documentosTotal?: number }, destino: Etapa) {
-  if (SAIDAS.includes(destino) || destino === "CONTRATADO") return true;
+  if (SAIDAS.includes(destino) || destino === "ADMISSAO" || destino === "CONTRATADO") return true;
   if (DEPOIS_DA_PROPOSTA.includes(destino) && !DEPOIS_DA_PROPOSTA.includes(c.etapa)) {
     return (c.documentosFeitos ?? 0) < (c.documentosTotal ?? 0);
   }
@@ -266,6 +266,53 @@ function AvisoReprovado({ nome, lista, conferir = false }: { nome: string; lista
   );
 }
 
+// Data de início do colaborador: é ela que conta a vaga como encerrada.
+function DataInicio({ valor, encerrada, aoSalvar }: { valor: string; encerrada: boolean; aoSalvar: (v: string) => void }) {
+  const [v, setV] = useState(valor);
+  return (
+    <div className="panel fl" style={{ margin: "14px 0" }}>
+      <label>
+        Data de início do colaborador
+        <input type="date" value={v} disabled={encerrada} onChange={(e) => setV(e.target.value)} />
+      </label>
+      {v !== valor && v && (
+        <button className="btn p" onClick={() => aoSalvar(v)}>
+          Salvar data de início
+        </button>
+      )}
+      {!valor ? (
+        <small style={{ color: "var(--rd)", fontWeight: 700 }}>Falta a data de início. Sem ela, a vaga não entra na contagem da semana.</small>
+      ) : encerrada ? (
+        <small className="mut">O supervisor já confirmou a chegada.</small>
+      ) : null}
+    </div>
+  );
+}
+
+// Em que pé a vaga está: quantos candidatos em cada etapa.
+function Andamento({ lista, total, aberta, nomeEtapa }: { lista: CandidatoLista[]; total: number; aberta: boolean; nomeEtapa: (e: Etapa) => string }) {
+  const etapas = ETAPAS.filter((e) => !SAIDAS.includes(e))
+    .map((e) => [e, lista.filter((c) => c.etapa === e).length] as const)
+    .filter(([, n]) => n > 0);
+  if (etapas.length)
+    return (
+      <span className="etps">
+        {etapas.map(([e, n]) => (
+          <span key={e} className={e === "CONTRATADO" ? "ok" : ""}>
+            {nomeEtapa(e)} <b>{n}</b>
+          </span>
+        ))}
+      </span>
+    );
+  if (!aberta) return <span className="mut">—</span>;
+  return (
+    <>
+      <span className="tag w" style={{ marginTop: 0 }}>Sem candidatos</span>
+      {total > 0 && <small className="mut" style={{ display: "block", marginTop: 2 }}>{total === 1 ? "1 já saiu ou está sem interesse" : `${total} já saíram ou estão sem interesse`}</small>}
+    </>
+  );
+}
+
 // Status do candidato embaixo do nome. "Sem interesse" sai em destaque.
 function StatusCandidato({ valor, rotulo }: { valor: StatusContato; rotulo: string }) {
   if (valor === "SEM_INTERESSE") return <span className="semint uz-manter-cor">Sem interesse</span>;
@@ -330,7 +377,7 @@ function MoverJanela({
   const nome = opcoes.etapas.find((e) => e.valor === destino)?.rotulo ?? destino;
   const faltam = c && DEPOIS_DA_PROPOSTA.includes(destino) && !DEPOIS_DA_PROPOSTA.includes(c.etapa) ? (c.documentos ?? []).filter((d) => !d.feito) : [];
   const vagaAberta = !!c?.vagaDetalhe && (c.vagaDetalhe.status === "ABERTA" || c.vagaDetalhe.status === "EM_TRIAGEM");
-  const pedeData = destino === "CONTRATADO" && vagaAberta;
+  const pedeData = destino === "ADMISSAO" || (destino === "CONTRATADO" && vagaAberta);
   const pode = !!c && (!SAIDAS.includes(destino) || !!motivo.trim()) && (destino !== "REPROVADO" || !!quem) && (!pedeData || !!inicio);
   const confirmar = async () => {
     if (!c) return;
@@ -383,6 +430,15 @@ function MoverJanela({
               </ul>
               <div style={{ marginTop: 6, fontSize: 13 }}>Dá para avançar assim mesmo; fica registrado no histórico.</div>
             </div>
+          )}
+          {destino === "ADMISSAO" && (
+            <>
+              <label>
+                Data de início *
+                <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+              </label>
+              <div className="note">Quando essa data chegar, com o candidato em Contratado, a vaga conta como encerrada na semana dela. Se mudar, é só corrigir na ficha.</div>
+            </>
           )}
           {destino === "CONTRATADO" && (
             <>
@@ -669,6 +725,15 @@ function Ficha({
             <b>{c.etapa === "DECLINOU" ? "Declinou" : `Reprovado${c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}`}</b>
             {c.reprovadoMotivo ? <div style={{ whiteSpace: "pre-wrap" }}>{c.reprovadoMotivo}</div> : null}
           </div>
+        )}
+
+        {(c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO") && (
+          <DataInicio
+            key={c.admissao.inicio}
+            valor={c.admissao.inicio}
+            encerrada={c.etapa === "CONTRATADO" && c.vagaDetalhe?.status === "CONCLUIDA"}
+            aoSalvar={(v) => alterar({ admissaoInicio: v })}
+          />
         )}
 
         {mostraDocs && (
@@ -1156,7 +1221,7 @@ function NovoCandidato({
 // ---------------------------------------------------------------- Nova vaga (aberta pelo RH)
 function NovaVaga({ equipe, responsavel, aoFechar, aoCriar }: { equipe: Equipe | null; responsavel: string; aoFechar: () => void; aoCriar: () => void }) {
   const [postos, setPostos] = useState<{ id: string; nome: string }[]>([]);
-  const [f, setF] = useState({ cargo: "", tomador: "", area: "", gestor: "", local: "", escala: "", horario: "", posicoes: "1", responsavelId: responsavel || equipe?.membros[0]?.id || "" });
+  const [f, setF] = useState({ cargo: "", tomador: "", area: "", gestor: "", local: "", escala: "", horario: "", posicoes: "1", link: "", responsavelId: responsavel || equipe?.membros[0]?.id || "" });
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   useEffect(() => {
@@ -1183,6 +1248,7 @@ function NovaVaga({ equipe, responsavel, aoFechar, aoCriar }: { equipe: Equipe |
           escala: f.escala || undefined,
           horario: f.horario || undefined,
           posicoes: Math.max(1, parseInt(f.posicoes, 10) || 1),
+          link: f.link.trim() || undefined,
           responsavelId: f.responsavelId || undefined,
         }),
       );
@@ -1227,6 +1293,7 @@ function NovaVaga({ equipe, responsavel, aoFechar, aoCriar }: { equipe: Equipe |
           {campo("horario", "Horário", { maxLength: 60, placeholder: "Ex.: 7h às 19h" })}
           {campo("posicoes", "Posições", { type: "number", min: 1, max: 999 })}
         </div>
+        {campo("link", "Link de arquivo ou documento (opcional)", { type: "url", inputMode: "url", maxLength: 1000, placeholder: "Cole aqui o link, ex.: do Google Drive" })}
         <label>
           Colaborador responsável
           <select value={f.responsavelId} onChange={(e) => setF({ ...f, responsavelId: e.target.value })}>
@@ -1789,6 +1856,10 @@ export default function Recrutamento() {
   const [fa, setFa] = useState("");
   const [fc, setFc] = useState("");
   const [qo, setQo] = useState("");
+  // busca e filtros da lista de Vagas
+  const [qv, setQv] = useState("");
+  const [fSla, setFSla] = useState<"" | "VERDE" | "AMARELO" | "VERMELHO">("");
+  const [fFalta, setFFalta] = useState<"" | "RESP" | "CANDS">("");
   const [vd, setVd] = useState("");
   const [wo, setWo] = useState(0);
   const [ad, setAd] = useState(hojeBrasilia());
@@ -2005,7 +2076,7 @@ export default function Recrutamento() {
       await navigator.clipboard.writeText(link);
       setToasts((l) => [...l, { id: `copia-${Date.now()}`, titulo: "Link copiado", texto: link }]);
     } catch {
-      window.prompt("Copie o link do Meet:", link);
+      window.prompt("Copie o link:", link);
     }
   };
 
@@ -2196,7 +2267,7 @@ export default function Recrutamento() {
             (
               [
                 ["abertas", "Vagas abertas"],
-                ["encerradas", "Vagas encerradas (contratado começou)"],
+                ["encerradas", "Vagas encerradas (pela data de início)"],
                 ["canceladas", "Vagas canceladas"],
               ] as [keyof NonNullable<Semana["vagas"]>, string][]
             ).map(([k, n]) => (
@@ -2360,7 +2431,7 @@ export default function Recrutamento() {
           </button>
         </div>
       </div>
-      <div className="note">Os números se atualizam sozinhos a cada movimento no funil e mudança de status de contato. A semana vai de quarta a terça (fecha na terça, dia do relatório para os supervisores); cada colaborador conta o que ele mesmo fez.</div>
+      <div className="note">Os números se atualizam sozinhos a cada movimento no funil e mudança de status de contato. A semana vai de quarta a terça (fecha na terça, dia do relatório para os supervisores); cada colaborador conta o que ele mesmo fez. A vaga conta como encerrada na data de início do contratado; se ele não comparecer, ela sai da conta.</div>
       <div className="panel scroll">{tabSem()}</div>
       <div className="panel scroll">
         <h2>Últimas 6 semanas (departamento)</h2>
@@ -2799,7 +2870,11 @@ export default function Recrutamento() {
                       {c.reprovadoMotivo && <small className="motivo" title={c.reprovadoMotivo}>{c.reprovadoMotivo}</small>}
                     </>
                   ) : c.etapa === "CONTRATADO" ? (
-                    <span className="tag o">Contratado</span>
+                    <span className="tag o">Contratado{c.inicio ? ` · início ${dm(c.inicio)}` : ""}</span>
+                  ) : c.etapa === "ADMISSAO" ? (
+                    <span className={c.inicio && c.inicio > hojeBrasilia() ? "tag o" : "tag w"}>
+                      {!c.inicio ? "Falta a data de início" : c.inicio > hojeBrasilia() ? `Início ${dm(c.inicio)}` : `Início ${dm(c.inicio)}: mova para Contratado`}
+                    </span>
                   ) : (
                     <span className="tag">{ago(c.diasSemAtualizar)}</span>
                   )}
@@ -2814,7 +2889,32 @@ export default function Recrutamento() {
 
   const telaVagas = () => {
     const m = met(fr);
-    const L = vagas.filter((v) => !fr || v.rhResponsavelId === fr);
+    const doColaborador = vagas.filter((v) => !fr || v.rhResponsavelId === fr);
+    const aberta = (v: VagaRecrutamento) => !!v.sla?.emAberto;
+    const semResp = (v: VagaRecrutamento) => aberta(v) && !v.rhResponsavelId && !v.rhResponsavelNome;
+    // Candidatos ainda em jogo: fora quem saiu, não tem interesse ou tem contato errado.
+    const andamento = (v: VagaRecrutamento) =>
+      cands.filter((c) => c.vagaId === v.id && !SAIDAS.includes(c.etapa) && c.statusContato !== "SEM_INTERESSE" && c.statusContato !== "CONTATO_INCORRETO");
+    const semCands = (v: VagaRecrutamento) => aberta(v) && !andamento(v).length;
+    const t = semAcento(qv.trim()).replace(/^#/, "");
+    // Mais urgentes primeiro: abertas há mais dias; depois as já preenchidas.
+    const L = doColaborador
+      .filter(
+        (v) =>
+          (!t || String(v.numero) === t || semAcento([v.funcao, v.postoNome, v.colaboradorAtualNome ?? "", v.area ?? "", v.gestor ?? "", v.solicitanteNome].join(" ")).includes(t)) &&
+          (!fSla || (aberta(v) && v.sla!.cor === fSla)) &&
+          (fFalta !== "RESP" || semResp(v)) &&
+          (fFalta !== "CANDS" || semCands(v)),
+      )
+      .sort((a, b) => Number(aberta(b)) - Number(aberta(a)) || (aberta(a) ? b.sla!.dias - a.sla!.dias : 0) || b.numero - a.numero);
+    const filtrando = !!t || !!fSla || !!fFalta;
+    const nSla = (cor: "VERDE" | "AMARELO" | "VERMELHO") => doColaborador.filter((v) => aberta(v) && v.sla!.cor === cor).length;
+    const chip = (ligado: boolean, rotulo: string, n: number, aoClicar: () => void, cor?: string) => (
+      <button key={rotulo} className={`chip ${ligado ? "on" : ""}`} aria-pressed={ligado} onClick={aoClicar}>
+        {cor && <span className="uz-manter-cor" style={{ width: 10, height: 10, borderRadius: 99, background: cor }} />}
+        {rotulo} <b>{n}</b>
+      </button>
+    );
     return (
       <>
         <div className="top">
@@ -2861,16 +2961,35 @@ export default function Recrutamento() {
             <span>dias, em média, para contratar</span>
           </div>
         </div>
+        <div className="bar" style={{ alignItems: "center", marginBottom: 12 }}>
+          <input placeholder="Buscar cargo, condomínio ou nome" value={qv} onChange={(e) => setQv(e.target.value)} aria-label="Buscar vaga" style={{ minWidth: 270 }} />
+          {chip(fSla === "VERMELHO", "Atrasadas", nSla("VERMELHO"), () => setFSla(fSla === "VERMELHO" ? "" : "VERMELHO"), COR_SLA.VERMELHO)}
+          {chip(fSla === "AMARELO", "Atenção", nSla("AMARELO"), () => setFSla(fSla === "AMARELO" ? "" : "AMARELO"), COR_SLA.AMARELO)}
+          {chip(fSla === "VERDE", "No prazo", nSla("VERDE"), () => setFSla(fSla === "VERDE" ? "" : "VERDE"), COR_SLA.VERDE)}
+          {chip(fFalta === "CANDS", "Sem candidatos", doColaborador.filter(semCands).length, () => setFFalta(fFalta === "CANDS" ? "" : "CANDS"))}
+          {!fr && chip(fFalta === "RESP", "Sem responsável", doColaborador.filter(semResp).length, () => setFFalta(fFalta === "RESP" ? "" : "RESP"))}
+          {filtrando && (
+            <button
+              className="lnk"
+              style={{ color: "var(--ac)", fontSize: 13 }}
+              onClick={() => {
+                setQv("");
+                setFSla("");
+                setFFalta("");
+              }}
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
         <div className="panel scroll">
           <table className="tbl">
             <thead>
               <tr>
                 <th>Vaga</th>
-                <th>Responsável</th>
                 <th>Tomador</th>
-                <th>Área</th>
-                <th>Gestor</th>
-                <th>Candidatos</th>
+                <th>Andamento</th>
+                <th>Responsável</th>
                 <th>Posições</th>
               </tr>
             </thead>
@@ -2892,11 +3011,23 @@ export default function Recrutamento() {
                         #{v.numero}
                         {vagaEncerradaRh(v.status) ? " · encerrada (aguardando o supervisor confirmar)" : ATIVAS.includes(v.status) ? "" : " · encerrada"}
                       </small>
+                      {v.link && (
+                        <a href={v.link} target="_blank" rel="noopener noreferrer" title={v.link} onClick={(e) => e.stopPropagation()} style={{ display: "block", width: "fit-content", color: "var(--ac)", fontSize: 12, fontWeight: 700, marginTop: 2 }}>
+                          🔗 Abrir documento
+                        </a>
+                      )}
+                      {v.colaboradorAtualNome && (
+                        <small className="uz-manter-cor subst">Substitui: {v.colaboradorAtualNome}</small>
+                      )}
                       {v.sla && (
                         <div style={{ marginTop: 4 }}>
                           <SlaSelo sla={v.sla} compacto />
                         </div>
                       )}
+                    </td>
+                    <td>{v.postoNome || "—"}</td>
+                    <td>
+                      <Andamento lista={andamento(v)} total={v.candidatos} aberta={aberta(v)} nomeEtapa={nomeEtapa} />
                     </td>
                     <td>
                       <select style={{ minWidth: 140 }} aria-label="Responsável" value={v.rhResponsavelId ?? ""} onClick={(e) => e.stopPropagation()} onChange={(e) => setResp(v.id, e.target.value)}>
@@ -2908,17 +3039,13 @@ export default function Recrutamento() {
                         ))}
                       </select>
                     </td>
-                    <td>{v.postoNome || "—"}</td>
-                    <td>{v.area || "—"}</td>
-                    <td>{v.gestor || v.solicitanteNome || "—"}</td>
-                    <td>{v.candidatos}</td>
                     <td>{v.posicoes || 1}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="mut">
-                    {fr ? "Nenhuma vaga com este colaborador. Use “Nova vaga” ou troque o responsável de uma vaga existente." : "Nenhuma vaga em andamento."}
+                  <td colSpan={5} className="mut">
+                    {filtrando ? "Nenhuma vaga com esses filtros." : fr ? "Nenhuma vaga com este colaborador. Use “Nova vaga” ou troque o responsável de uma vaga existente." : "Nenhuma vaga em andamento."}
                   </td>
                 </tr>
               )}
@@ -3030,6 +3157,16 @@ export default function Recrutamento() {
             <span className="mut">
               {v.postoNome || "—"} · {v.area || "—"} · Gestor: {v.gestor || v.solicitanteNome || "—"} · {v.local || v.postoNome || "—"} · Responsável: {v.rhResponsavelNome || "—"} · {v.posicoes || 1} posição(ões) · #{v.numero}
             </span>
+            {v.link && (
+              <div className="bar" style={{ marginTop: 10 }}>
+                <a className="btn" href={v.link} target="_blank" rel="noopener noreferrer" title={v.link}>
+                  🔗 Abrir documento
+                </a>
+                <button className="btn" onClick={() => copiarLink(v.link!)}>
+                  Copiar link
+                </button>
+              </div>
+            )}
           </div>
           <div className="bar">
             <button
