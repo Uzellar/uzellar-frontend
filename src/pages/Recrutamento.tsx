@@ -2134,13 +2134,11 @@ export default function Recrutamento() {
     const cs = vs.reduce((a, v) => a + v.candidatos, 0);
     const h = vs.reduce((a, v) => a + v.contratados, 0);
     const pos = vs.reduce((a, v) => a + (v.posicoes || 1), 0);
-    const par = vs.reduce((a, v) => a + v.parados, 0);
     const preenchidas = vs.reduce((a, v) => a + Math.min(v.contratados, v.posicoes || 1), 0);
     return {
       vs: vs.length,
       cs,
       h,
-      par,
       tm: tempoMedio(vs.flatMap((v) => v.diasContratacao)),
       pre: pos ? Math.round((preenchidas / pos) * 100) : 0,
       conv: cs ? Math.round((h / cs) * 100) : 0,
@@ -2889,10 +2887,6 @@ export default function Recrutamento() {
             <b>{m.tm ?? "—"}</b>
             <span>dias, em média, para contratar</span>
           </div>
-          <div className={`st ${m.par ? "al" : ""}`}>
-            <b>{m.par}</b>
-            <span>candidatos parados há 5+ dias</span>
-          </div>
         </div>
         <div className="panel scroll">
           <table className="tbl">
@@ -2969,7 +2963,6 @@ export default function Recrutamento() {
                 <th>Contratações</th>
                 <th>Conversão</th>
                 <th>Tempo médio</th>
-                <th>Parados 5+ dias</th>
               </tr>
             </thead>
             <tbody>
@@ -2985,7 +2978,6 @@ export default function Recrutamento() {
                     <td>{r.h}</td>
                     <td>{r.conv}%</td>
                     <td>{r.tm == null ? "—" : `${r.tm} dias`}</td>
-                    <td>{r.par ? <span className="tag w">{r.par}</span> : 0}</td>
                   </tr>
                 );
               })}
