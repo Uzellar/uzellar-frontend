@@ -608,11 +608,6 @@ function Ficha({
         )}
         <AvisoReprovado nome={c.nome} lista={c.reprovacoesAnteriores ?? []} />
         <span className="pill">{opcoes.etapas.find((e) => e.valor === c.etapa)?.rotulo ?? c.etapa}</span> <Estrelas valor={c.avaliacao} aoMudar={(v) => alterar({ avaliacao: v })} />
-        {c.parado && (
-          <div className="note w" style={{ margin: "12px 0 0" }}>
-            Parado {ago(c.diasSemAtualizar)} sem movimentação.
-          </div>
-        )}
 
         {editando ? (
           <div className="fl" style={{ margin: "14px 0" }}>
@@ -2291,10 +2286,6 @@ export default function Recrutamento() {
             <b>{p?.emAndamento ?? "—"}</b>
             <span>candidatos em andamento</span>
           </div>
-          <div className={`st ${p?.parados ? "al" : ""}`}>
-            <b>{p?.parados ?? "—"}</b>
-            <span>parados há 5+ dias</span>
-          </div>
           <div className="st">
             <b>{p?.contratacoesMes ?? "—"}</b>
             <span>contratações no mês</span>
@@ -2314,20 +2305,8 @@ export default function Recrutamento() {
             ))}
           </div>
           <div className="panel">
-            <h2>Precisam de atenção</h2>
-            {p?.atencao.length ? (
-              p.atencao.map((c) => (
-                <div key={c.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--ln)", cursor: "pointer" }} onClick={() => setFicha(c.id)}>
-                  <b>{c.nome}</b>
-                  <br />
-                  <small className="mut">
-                    {c.vaga ? c.vaga.funcao : "—"} · {nomeEtapa(c.etapa)} · {ago(c.diasSemAtualizar)}
-                  </small>
-                </div>
-              ))
-            ) : (
-              <span className="mut">Nenhum candidato parado. Bom trabalho!</span>
-            )}
+            <h2>Agenda de hoje</h2>
+            {mini()}
           </div>
         </div>
         <div className="panel scroll">
@@ -2338,10 +2317,6 @@ export default function Recrutamento() {
               Ver detalhes e semanas anteriores
             </button>
           </p>
-        </div>
-        <div className="panel">
-          <h2>Agenda de hoje</h2>
-          {mini()}
         </div>
         <div className="panel">
           <h2>Próximos eventos de RH</h2>
@@ -2823,8 +2798,6 @@ export default function Recrutamento() {
                       <span className="tag w">{c.etapa === "DECLINOU" ? "Declinou" : `Reprovado${c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}`}</span>
                       {c.reprovadoMotivo && <small className="motivo" title={c.reprovadoMotivo}>{c.reprovadoMotivo}</small>}
                     </>
-                  ) : c.etapa !== "CONTRATADO" && c.parado ? (
-                    <span className="tag w">Parado {ago(c.diasSemAtualizar)}</span>
                   ) : c.etapa === "CONTRATADO" ? (
                     <span className="tag o">Contratado</span>
                   ) : (
