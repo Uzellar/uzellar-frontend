@@ -20,6 +20,7 @@ import {
   hojeBrasilia,
   moeda,
   rotuloRegra,
+  diasDaTurma,
   somarDias,
 } from "../lib/postos";
 import type { Aba, ApoioExtra, FtOpcao, LinhaColaborador, PostoResumo, ReservaOpcao, Status, TipoCobertura } from "../lib/postos";
@@ -2661,9 +2662,9 @@ function LimiteNoturno({ posto, onSalvo }: { posto: DiaResposta["posto"]; onSalv
     <div className="rounded-lg border border-white/10 px-3 py-2 mb-3 text-xs">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-white/50">Porteiros noturnos por plantão:</span>
-        {item("Ímpar", n.IMPAR, posto.limiteNoturnoImpar)}
+        {item(`Turma 1 (dias ${diasDaTurma("IMPAR")})`, n.IMPAR, posto.limiteNoturnoImpar)}
         <span className="text-white/30">·</span>
-        {item("Par", n.PAR, posto.limiteNoturnoPar)}
+        {item(`Turma 2 (dias ${diasDaTurma("PAR")})`, n.PAR, posto.limiteNoturnoPar)}
         {semLimite && <span className="text-white/40">(sem limite definido)</span>}
         {ehAdminMaster() && !editando && (
           <button type="button" onClick={() => setEditando(true)} className="underline text-white/50 ml-auto">
@@ -2674,11 +2675,11 @@ function LimiteNoturno({ posto, onSalvo }: { posto: DiaResposta["posto"]; onSalv
       {editando && (
         <div className="flex flex-wrap items-end gap-2 mt-2">
           <label className="text-[11px] text-white/50 flex flex-col gap-1">
-            Máx. ímpar
+            Máx. turma 1
             <input value={imp} onChange={(e) => setImp(e.target.value)} inputMode="numeric" className={`${estiloCampo} w-24`} />
           </label>
           <label className="text-[11px] text-white/50 flex flex-col gap-1">
-            Máx. par
+            Máx. turma 2
             <input value={par} onChange={(e) => setPar(e.target.value)} inputMode="numeric" className={`${estiloCampo} w-24`} />
           </label>
           <button type="button" disabled={salvando} onClick={salvar} className="h-10 px-4 rounded-full text-white text-xs font-semibold" style={{ background: STATUS.acao, opacity: salvando ? 0.6 : 1 }}>
