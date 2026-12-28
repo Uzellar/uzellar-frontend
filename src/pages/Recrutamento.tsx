@@ -15,6 +15,7 @@ import {
   apiRecrutamento,
   type CandidatoDetalhe,
   type CandidatoLista,
+  type Convidado,
   type CategoriaEvento,
   type Equipe,
   type Etapa,
@@ -24,6 +25,7 @@ import {
   type OpcoesRecrutamento,
   type OrdemImplantacao,
   type Painel,
+  type PessoaBanco,
   type PessoaBusca,
   type PostoOrdem,
   type ResumoAgenda,
@@ -31,6 +33,7 @@ import {
   type StatusGoogle,
   type StatusContato,
   type VagaRecrutamento,
+  type Reprovacao,
   type ReprovadoPor,
   vagaEncerradaRh,
 } from "../lib/recrutamento";
@@ -41,21 +44,22 @@ import {
 // e-mail. Só perfil RH e Administrador Master. As vagas vêm da Gestão de
 // vagas (aprovadas) e o RH também pode abrir vaga direto aqui.
 
-type Vista = "painel" | "numeros" | "agenda" | "rh" | "funil" | "vagas" | "vaga" | "ordens" | "cands" | "modelos";
-const VISTAS: Vista[] = ["painel", "numeros", "agenda", "rh", "funil", "vagas", "vaga", "ordens", "cands", "modelos"];
-const ETAPAS: Etapa[] = ["TRIAGEM", "ENTREVISTA_RH", "ENTREVISTA_GESTOR", "PROPOSTA", "ADMISSAO", "CONTRATADO", "REPROVADO"];
+type Vista = "painel" | "numeros" | "agenda" | "rh" | "funil" | "vagas" | "vaga" | "ordens" | "cands" | "banco" | "modelos";
+const VISTAS: Vista[] = ["painel", "numeros", "agenda", "rh", "funil", "vagas", "vaga", "ordens", "cands", "banco", "modelos"];
+const ETAPAS: Etapa[] = ["TRIAGEM", "ENTREVISTA_RH", "ENTREVISTA_GESTOR", "PROPOSTA", "ADMISSAO", "CONTRATADO", "REPROVADO", "DECLINOU"];
+// Etapas de saída (pedem o motivo).
+const SAIDAS: Etapa[] = ["REPROVADO", "DECLINOU"];
 // Ao entrar nestas etapas (vindo de antes), confere os documentos da Proposta.
 const DEPOIS_DA_PROPOSTA: Etapa[] = ["ADMISSAO", "CONTRATADO"];
 const REPROVADO_POR_PADRAO: { valor: ReprovadoPor; rotulo: string }[] = [
   { valor: "RH", rotulo: "RH" },
   { valor: "GESTOR", rotulo: "Gestor" },
-  { valor: "DECLINIO", rotulo: "Declínio do candidato" },
 ];
 
-// Mover precisa de janela: Reprovado (motivo + quem), Contratado (data de
+// Mover precisa de janela: Reprovado (motivo + quem), Declinou (motivo), Contratado (data de
 // início, crachá) e Admissão/Contratado com documentos faltando (aviso).
 function precisaJanela(c: { etapa: Etapa; documentosFeitos?: number; documentosTotal?: number }, destino: Etapa) {
-  if (destino === "REPROVADO" || destino === "CONTRATADO") return true;
+  if (SAIDAS.includes(destino) || destino === "CONTRATADO") return true;
   if (DEPOIS_DA_PROPOSTA.includes(destino) && !DEPOIS_DA_PROPOSTA.includes(c.etapa)) {
     return (c.documentosFeitos ?? 0) < (c.documentosTotal ?? 0);
   }
@@ -160,6 +164,118 @@ function Estrelas({ valor, aoMudar }: { valor: number | null; aoMudar: (v: numbe
   );
 }
 
+// Texto da entrevista online para copiar e mandar ao candidato.
+function textoEntrevista(e: ItemAgenda) {
+  const [h, m] = e.hora.split(":").map(Number);
+  const fim = (h * 60 + m + (e.duracaoMin ?? 30)) % 1440;
+  const horaFim = `${String(Math.floor(fim / 60)).padStart(2, "0")}:${String(fim % 60).padStart(2, "0")}`;
+  const dia = rotuloDia(e.data);
+  return [
+    e.candidatoNome ? (e.cargo ? `${e.cargo} | ${e.candidatoNome}` : e.candidatoNome) : e.titulo,
+    `${dia.charAt(0).toUpperCase()}${dia.slice(1)} · ${e.hora} – ${horaFim}`,
+    "Fuso horário: Horário Padrão de Brasília - São Paulo",
+    "Como participar do Google Meet",
+    `Link da videochamada: ${e.meetLink ?? ""}`,
+  ].join("\n");
+}
+
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Linhas em branco saem; devolve null se algum e-mail estiver errado.
+function convidadosValidos(l: Convidado[]): Convidado[] | null {
+  const cheios = l.map((p) => ({ nome: (p.nome ?? "").trim(), email: p.email.trim() })).filter((p) => p.nome || p.email);
+  return cheios.every((p) => EMAIL_OK.test(p.email)) ? cheios.map((p) => ({ email: p.email, ...(p.nome ? { nome: p.nome } : {}) })) : null;
+}
+
+// Outras pessoas da entrevista online (gestor, outro entrevistador).
+function CamposConvidados({ valor, aoMudar }: { valor: Convidado[]; aoMudar: (l: Convidado[]) => void }) {
+  const mudar = (i: number, p: Partial<Convidado>) => aoMudar(valor.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      <span className="mut" style={{ fontSize: 12, fontWeight: 600 }}>
+        Quem mais participa (gestor, outro entrevistador)
+      </span>
+      {valor.map((p, i) => (
+        <div key={i} className="conv">
+          <input aria-label={`Nome da pessoa ${i + 1}`} placeholder="Nome" value={p.nome ?? ""} maxLength={120} onChange={(e) => mudar(i, { nome: e.target.value })} />
+          <input aria-label={`E-mail da pessoa ${i + 1}`} type="email" placeholder="E-mail" value={p.email} maxLength={160} onChange={(e) => mudar(i, { email: e.target.value })} />
+          <button type="button" className="btn" aria-label={`Tirar a pessoa ${i + 1}`} onClick={() => aoMudar(valor.filter((_, j) => j !== i))}>
+            ✕
+          </button>
+        </div>
+      ))}
+      {valor.length < 20 && (
+        <button type="button" className="btn" style={{ justifySelf: "start" }} onClick={() => aoMudar([...valor, { nome: "", email: "" }])}>
+          + Adicionar pessoa
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TextoEntrevista({ e, aoFechar }: { e: ItemAgenda; aoFechar: () => void }) {
+  const texto = textoEntrevista(e);
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAviso("Texto copiado. É só colar na conversa com o candidato.");
+    } catch {
+      campo.current?.select();
+      setAviso("Não consegui copiar sozinho: o texto está selecionado, use Copiar do aparelho.");
+    }
+  };
+  return (
+    <Camada aoFechar={aoFechar} tipo="md">
+      <Cabeca titulo="Texto para o candidato" aoFechar={aoFechar} />
+      <div className="fl">
+        <textarea ref={campo} readOnly rows={8} value={texto} aria-label="Texto da entrevista" style={{ lineHeight: 1.5 }} />
+        {aviso && <p style={{ margin: 0, color: "var(--ok)", fontWeight: 700 }}>{aviso}</p>}
+        <div className="bar">
+          <button className="btn p" onClick={copiar}>
+            Copiar texto
+          </button>
+          <button className="btn" onClick={aoFechar}>
+            Fechar
+          </button>
+        </div>
+      </div>
+    </Camada>
+  );
+}
+
+// Por que a pessoa já foi reprovada (ou declinou) em outra vaga.
+function AvisoReprovado({ nome, lista, conferir = false }: { nome: string; lista: Reprovacao[]; conferir?: boolean }) {
+  if (!lista.length) return null;
+  return (
+    <div className="rep" role="alert">
+      <b>
+        ⚠️ {nome} {lista[0].etapa === "DECLINOU" ? "já declinou" : "já foi reprovado(a)"}
+      </b>
+      {conferir && <small>Nome parecido: confira o telefone para ver se é a mesma pessoa.</small>}
+      {lista.slice(0, 3).map((r) => (
+        <div key={r.id} style={{ marginTop: 6 }}>
+          <span style={{ whiteSpace: "pre-wrap", fontWeight: 700 }}>{r.motivo || "Motivo não informado"}</span>
+          <small>
+            {r.etapaNome}
+            {r.porNome ? ` · ${r.porNome}` : ""} · {r.vaga} · {dataHoraBr(r.em)}
+          </small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Status do candidato embaixo do nome. "Sem interesse" sai em destaque.
+function StatusCandidato({ valor, rotulo }: { valor: StatusContato; rotulo: string }) {
+  if (valor === "SEM_INTERESSE") return <span className="semint uz-manter-cor">Sem interesse</span>;
+  return (
+    <span className="stc" style={{ color: CORES_CONTATO[valor] }}>
+      {rotulo}
+    </span>
+  );
+}
+
 // ---------------------------------------------------------------- Ficha do candidato
 // Substituição: nome de quem está saindo, em destaque (12/2026).
 function FaixaSubstituicao({ nome, grande = false }: { nome?: string | null; grande?: boolean }) {
@@ -215,14 +331,15 @@ function MoverJanela({
   const faltam = c && DEPOIS_DA_PROPOSTA.includes(destino) && !DEPOIS_DA_PROPOSTA.includes(c.etapa) ? (c.documentos ?? []).filter((d) => !d.feito) : [];
   const vagaAberta = !!c?.vagaDetalhe && (c.vagaDetalhe.status === "ABERTA" || c.vagaDetalhe.status === "EM_TRIAGEM");
   const pedeData = destino === "CONTRATADO" && vagaAberta;
-  const pode = !!c && (destino !== "REPROVADO" || (!!quem && !!motivo.trim())) && (!pedeData || !!inicio);
+  const pode = !!c && (!SAIDAS.includes(destino) || !!motivo.trim()) && (destino !== "REPROVADO" || !!quem) && (!pedeData || !!inicio);
   const confirmar = async () => {
     if (!c) return;
     setOcupado(true);
     setErro(null);
     try {
       const corpo: Record<string, unknown> = { etapa: destino };
-      if (destino === "REPROVADO") Object.assign(corpo, { reprovadoPor: quem, reprovadoMotivo: motivo.trim() });
+      if (destino === "REPROVADO") corpo.reprovadoPor = quem;
+      if (SAIDAS.includes(destino)) corpo.reprovadoMotivo = motivo.trim();
       if (pedeData) corpo.admissaoInicio = inicio;
       aoMovido(await apiRecrutamento<CandidatoDetalhe>(`/candidaturas/${id}`, json("PATCH", corpo)));
     } catch (e: any) {
@@ -237,9 +354,9 @@ function MoverJanela({
         <p className={erro ? "erro" : "mut"}>{erro ?? "Carregando..."}</p>
       ) : (
         <div className="fl" style={{ opacity: ocupado ? 0.6 : 1 }}>
-          {destino === "REPROVADO" && (
+          {SAIDAS.includes(destino) && (
             <>
-              <label>
+              {destino === "REPROVADO" && <label>
                 Quem reprovou? *
                 <select value={quem} onChange={(e) => setQuem(e.target.value as ReprovadoPor)}>
                   <option value="">Escolha...</option>
@@ -249,10 +366,10 @@ function MoverJanela({
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
               <label>
-                Por quê? *
-                <textarea rows={3} maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: não tem a experiência pedida, faltou à entrevista, aceitou outra proposta" />
+                {destino === "DECLINOU" ? "Por que declinou? *" : "Por quê? *"}
+                <textarea rows={3} maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={destino === "DECLINOU" ? "Ex.: aceitou outra proposta, salário, distância, horário" : "Ex.: não tem a experiência pedida, faltou à entrevista"} />
               </label>
             </>
           )}
@@ -462,7 +579,7 @@ function Ficha({
     );
 
   const whats = linkWhats(c.telefoneDigitos);
-  const idx = ETAPAS.indexOf(c.etapa);
+  const posProposta = ETAPAS.indexOf(c.etapa) >= 3 && !SAIDAS.includes(c.etapa);
   const feitos = c.checklist.filter((i) => i.feito).length;
   const documentos = c.documentos ?? [];
   const docsFeitos = documentos.filter((d) => d.feito).length;
@@ -483,7 +600,14 @@ function Ficha({
           {c.vaga ? rotuloVaga(c.vaga) : "—"} · via {c.origem || "origem não informada"}
         </p>
         <FaixaSubstituicao nome={c.vagaDetalhe?.colaboradorAtualNome ?? c.vaga?.colaboradorAtualNome} />
-        <span className="pill">{opcoes.etapas[idx]?.rotulo}</span> <Estrelas valor={c.avaliacao} aoMudar={(v) => alterar({ avaliacao: v })} />
+        {c.statusContato === "SEM_INTERESSE" && (
+          <div className="semint grande uz-manter-cor">
+            Sem interesse
+            <small>Está no Banco de talentos</small>
+          </div>
+        )}
+        <AvisoReprovado nome={c.nome} lista={c.reprovacoesAnteriores ?? []} />
+        <span className="pill">{opcoes.etapas.find((e) => e.valor === c.etapa)?.rotulo ?? c.etapa}</span> <Estrelas valor={c.avaliacao} aoMudar={(v) => alterar({ avaliacao: v })} />
         {c.parado && (
           <div className="note w" style={{ margin: "12px 0 0" }}>
             Parado {ago(c.diasSemAtualizar)} sem movimentação.
@@ -545,9 +669,9 @@ function Ficha({
           </p>
         )}
 
-        {c.etapa === "REPROVADO" && (
+        {SAIDAS.includes(c.etapa) && (
           <div className="note w" style={{ margin: "12px 0 0" }}>
-            <b>Reprovado{c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}</b>
+            <b>{c.etapa === "DECLINOU" ? "Declinou" : `Reprovado${c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}`}</b>
             {c.reprovadoMotivo ? <div style={{ whiteSpace: "pre-wrap" }}>{c.reprovadoMotivo}</div> : null}
           </div>
         )}
@@ -569,7 +693,7 @@ function Ficha({
           </div>
         )}
 
-        {idx >= 3 && c.etapa !== "REPROVADO" && <FotoColaborador c={c} aoMudar={(d) => { aplicar(d); aoMudar(); }} />}
+        {posProposta && <FotoColaborador c={c} aoMudar={(d) => { aplicar(d); aoMudar(); }} />}
 
         {(c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO") && (
           <div className="panel" style={{ margin: "14px 0" }}>
@@ -584,7 +708,7 @@ function Ficha({
         )}
 
         <button className="btn p" style={{ width: "100%", margin: "6px 0 8px" }} onClick={() => setMsg(true)}>
-          {idx >= 3 ? "Enviar admissão ao DP" : "Mensagem padrão por e-mail"}
+          {posProposta ? "Enviar admissão ao DP" : "Mensagem padrão por e-mail"}
         </button>
         <button className="btn" style={{ width: "100%", margin: "0 0 14px" }} onClick={() => setAgendar(true)}>
           Agendar compromisso
@@ -701,7 +825,7 @@ function Ficha({
       {msg && (
         <MensagemJanela
           c={c}
-          inicial={idx >= 3 ? "NOVA_ADMISSAO" : "DOCUMENTOS_PENDENTES"}
+          inicial={posProposta ? "NOVA_ADMISSAO" : "DOCUMENTOS_PENDENTES"}
           aoFechar={() => setMsg(false)}
           aoMudar={() => {
             carregar();
@@ -726,7 +850,7 @@ function Ficha({
         <AgendaForm
           tipo="COMPROMISSO"
           equipe={equipe}
-          inicial={{ titulo: `Entrevista · ${c.nome}`, candidaturaId: c.id }}
+          inicial={{ titulo: c.vaga ? `${c.vaga.funcao} | ${c.nome}` : `Entrevista · ${c.nome}`, candidaturaId: c.id }}
           aoFechar={() => setAgendar(false)}
           aoSalvar={() => {
             setAgendar(false);
@@ -881,34 +1005,57 @@ function NovoCandidato({
   vagas,
   opcoes,
   vagaInicial,
+  pessoaInicial = null,
   aoFechar,
   aoCriar,
 }: {
   vagas: VagaRecrutamento[];
   opcoes: OpcoesRecrutamento;
   vagaInicial: string;
+  pessoaInicial?: PessoaBusca | null;
   aoFechar: () => void;
   aoCriar: (id: string) => void;
 }) {
   const [f, setF] = useState({ nome: "", email: "", telefone: "", vagaId: vagaInicial || vagas[0]?.id || "", origem: opcoes.origens[0] ?? "", observacao: "" });
   const [avaliacao, setAvaliacao] = useState(3);
-  const [pessoa, setPessoa] = useState<PessoaBusca | null>(null);
+  const [pessoa, setPessoa] = useState<PessoaBusca | null>(pessoaInicial);
   const [sugestoes, setSugestoes] = useState<PessoaBusca[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    if (pessoa || f.nome.trim().length < 3) {
+    // Procura pelo telefone e pelo e-mail também, para achar quem já foi
+    // reprovado mesmo com o nome escrito de outro jeito.
+    const buscas = [
+      f.telefone.replace(/\D/g, "").length >= 8 ? f.telefone.replace(/\D/g, "") : "",
+      EMAIL_OK.test(f.email.trim()) ? f.email.trim() : "",
+      f.nome.trim().length >= 3 ? f.nome.trim() : "",
+    ].filter(Boolean);
+    if (pessoa || !buscas.length) {
       setSugestoes([]);
       return;
     }
+    let vale = true;
     const t = window.setTimeout(() => {
-      apiRecrutamento<PessoaBusca[]>(`/pessoas?busca=${encodeURIComponent(f.nome.trim())}`)
-        .then(setSugestoes)
-        .catch(() => setSugestoes([]));
+      Promise.all(buscas.map((b) => apiRecrutamento<PessoaBusca[]>(`/pessoas?busca=${encodeURIComponent(b)}`).catch(() => [] as PessoaBusca[]))).then((r) => {
+        if (vale) setSugestoes([...new Map(r.flat().map((p) => [p.id, p])).values()]);
+      });
     }, 350);
-    return () => window.clearTimeout(t);
-  }, [f.nome, pessoa]);
+    return () => {
+      vale = false;
+      window.clearTimeout(t);
+    };
+  }, [f.nome, f.telefone, f.email, pessoa]);
+  const mesmoContato = (p: PessoaBusca) => {
+    const d = f.telefone.replace(/\D/g, "");
+    return (d.length >= 10 && p.telefone.replace(/\D/g, "") === d) || (!!p.email && p.email.toLowerCase() === f.email.trim().toLowerCase());
+  };
+  const reprovados = pessoa
+    ? []
+    : sugestoes
+        .filter((p) => p.reprovacoes?.length)
+        .sort((a, b) => Number(mesmoContato(b)) - Number(mesmoContato(a)))
+        .slice(0, 3);
 
   const salvar = async () => {
     if (!f.vagaId) return setErro("Escolha a vaga.");
@@ -948,6 +1095,7 @@ function NovoCandidato({
               <div className="note">
                 Já cadastrado(a)? {sugestoes.slice(0, 5).map((p) => (
                   <button key={p.id} className="btn" style={{ margin: "4px 4px 0 0", padding: "4px 8px", fontSize: 12 }} onClick={() => setPessoa(p)}>
+                    {p.reprovacoes?.length ? "⚠️ " : ""}
                     {p.nome} · {p.telefone || p.email}
                   </button>
                 ))}
@@ -962,6 +1110,11 @@ function NovoCandidato({
               <input value={f.telefone} maxLength={30} onChange={(e) => setF({ ...f, telefone: e.target.value })} />
             </label>
           </>
+        )}
+        {pessoa ? (
+          <AvisoReprovado nome={pessoa.nome} lista={pessoa.reprovacoes ?? []} />
+        ) : (
+          reprovados.map((p) => <AvisoReprovado key={p.id} nome={p.nome} lista={p.reprovacoes ?? []} conferir={!mesmoContato(p)} />)
         )}
         <label>
           Vaga
@@ -1130,6 +1283,8 @@ function AgendaForm({
     online: tipo === "COMPROMISSO" && !!inicial?.candidaturaId,
     duracaoMin: 30,
   });
+  const [convidados, setConvidados] = useState<Convidado[]>([]);
+  const [pronto, setPronto] = useState<ItemAgenda | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const salvar = async () => {
@@ -1138,10 +1293,12 @@ function AgendaForm({
     if (!f.data) return setErro("Informe a data.");
     const hora = f.hora || (tipo === "EVENTO" ? "09:00" : "");
     if (!hora) return setErro("Informe a hora.");
+    const pessoas = tipo === "COMPROMISSO" && f.online ? convidadosValidos(convidados) : [];
+    if (!pessoas) return setErro("Confira o e-mail das outras pessoas da entrevista.");
     setSalvando(true);
     setErro(null);
     try {
-      await apiRecrutamento(
+      const item = await apiRecrutamento<ItemAgenda>(
         "/agenda",
         json("POST", {
           tipo,
@@ -1152,15 +1309,18 @@ function AgendaForm({
           categoria: tipo === "EVENTO" ? f.categoria : undefined,
           responsavelId: f.responsavelId || undefined,
           candidaturaId: inicial?.candidaturaId,
-          ...(tipo === "COMPROMISSO" ? { online: f.online, duracaoMin: f.duracaoMin } : {}),
+          ...(tipo === "COMPROMISSO" ? { online: f.online, duracaoMin: f.duracaoMin, ...(pessoas.length ? { convidados: pessoas } : {}) } : {}),
         }),
       );
-      aoSalvar(f.data);
+      // Entrevista online com link: já mostra o texto pronto para copiar.
+      if (item.meetLink) setPronto(item);
+      else aoSalvar(f.data);
     } catch (e: any) {
       setErro(e.message);
       setSalvando(false);
     }
   };
+  if (pronto) return <TextoEntrevista e={pronto} aoFechar={() => aoSalvar(f.data)} />;
   return (
     <Camada aoFechar={aoFechar} tipo="md">
       <h1 style={{ fontSize: 20, marginBottom: 14 }}>{tipo === "EVENTO" ? "Novo evento de RH" : "Novo compromisso"}</h1>
@@ -1226,9 +1386,10 @@ function AgendaForm({
               <input type="checkbox" checked={f.online} onChange={(e) => setF({ ...f, online: e.target.checked })} style={{ width: "auto" }} />
               🎥 Entrevista online (gera o link do Google Meet)
             </label>
+            {f.online && <CamposConvidados valor={convidados} aoMudar={setConvidados} />}
             {f.online && (
               <small className="mut">
-                A reunião é criada na agenda Google de quem vai conduzir. O convite só vai para o candidato quando você clicar em “Enviar convite”.
+                A reunião é criada na agenda Google de quem vai conduzir. Ao salvar, aparece o texto pronto para mandar ao candidato. O convite por e-mail só sai quando você clicar em “Enviar convite”.
               </small>
             )}
           </>
@@ -1495,14 +1656,18 @@ function meuId(): string {
 // e-mail é o próprio Google Agenda (convite oficial com o link do Meet).
 function ConviteJanela({ e, aoFechar, aoEnviar }: { e: ItemAgenda; aoFechar: () => void; aoEnviar: () => void }) {
   const [email, setEmail] = useState(e.conviteEmail || e.candidatoEmail || "");
+  const [convidados, setConvidados] = useState<Convidado[]>(e.convidados ?? []);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const enviar = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro("Informe um e-mail válido.");
+    if (email.trim() && !EMAIL_OK.test(email.trim())) return setErro("Informe um e-mail válido para o candidato.");
+    const pessoas = convidadosValidos(convidados);
+    if (!pessoas) return setErro("Confira o e-mail das outras pessoas da entrevista.");
+    if (!email.trim() && !pessoas.length) return setErro("Informe ao menos um e-mail.");
     setEnviando(true);
     setErro(null);
     try {
-      await apiRecrutamento(`/agenda/${e.id}/convite`, json("POST", { email: email.trim() }));
+      await apiRecrutamento(`/agenda/${e.id}/convite`, json("POST", { ...(email.trim() ? { email: email.trim() } : {}), convidados: pessoas }));
       aoEnviar();
     } catch (x: any) {
       setErro(x.message);
@@ -1527,7 +1692,8 @@ function ConviteJanela({ e, aoFechar, aoEnviar }: { e: ItemAgenda; aoFechar: () 
           E-mail do candidato
           <input type="email" value={email} maxLength={160} autoFocus onChange={(x) => setEmail(x.target.value)} />
         </label>
-        <small className="mut">O Google Agenda envia o convite oficial com data, horário e link do Meet. Se você remarcar ou cancelar depois, o candidato é avisado automaticamente.</small>
+        <CamposConvidados valor={convidados} aoMudar={setConvidados} />
+        <small className="mut">O Google Agenda envia o convite oficial com data, horário e link do Meet para todos. Se você remarcar ou cancelar depois, todos são avisados automaticamente.</small>
         {erro && <p className="erro">{erro}</p>}
         <div className="bar">
           <button className="btn p" disabled={enviando} onClick={enviar}>
@@ -1584,7 +1750,7 @@ function RemarcarJanela({ e, aoFechar, aoSalvar }: { e: ItemAgenda; aoFechar: ()
         )}
         {e.meetLink && (
           <small className="mut">
-            O link do Meet continua o mesmo{e.conviteEnviadoEm ? " e o candidato recebe o novo horário pelo Google" : ""}.
+            O link do Meet continua o mesmo{e.conviteEnviadoEm ? " e os convidados recebem o novo horário pelo Google" : ""}.
           </small>
         )}
         {erro && <p className="erro">{erro}</p>}
@@ -1636,6 +1802,10 @@ export default function Recrutamento() {
   // janelas
   const [ficha, setFicha] = useState<string | null>(null);
   const [novoC, setNovoC] = useState(false);
+  const [pessoaNova, setPessoaNova] = useState<PessoaBusca | null>(null);
+  const [banco, setBanco] = useState<PessoaBanco[]>([]);
+  const [qb, setQb] = useState("");
+  const [texto, setTexto] = useState<ItemAgenda | null>(null);
   const [novaV, setNovaV] = useState(false);
   const [novoE, setNovoE] = useState<"COMPROMISSO" | "EVENTO" | null>(null);
   const [ordemVer, setOrdemVer] = useState<string | null>(null);
@@ -1720,6 +1890,13 @@ export default function Recrutamento() {
       setErro(e.message);
     }
   }, [encerradas]);
+
+  const carregarBanco = useCallback(() => {
+    apiRecrutamento<PessoaBanco[]>("/banco")
+      .then(setBanco)
+      .catch(() => undefined);
+  }, []);
+  useEffect(carregarBanco, [carregarBanco]);
 
   const carregarOrdens = useCallback(() => {
     apiRecrutamento<OrdemImplantacao[]>("/ordens")
@@ -1820,6 +1997,14 @@ export default function Recrutamento() {
       carregarResumo();
     }
   };
+  const copiarTexto = async (e: ItemAgenda) => {
+    try {
+      await navigator.clipboard.writeText(textoEntrevista(e));
+      setToasts((l) => [...l, { id: `texto-${Date.now()}`, titulo: "Texto copiado", texto: "É só colar na conversa com o candidato." }]);
+    } catch {
+      setTexto(e);
+    }
+  };
   const copiarLink = async (link: string) => {
     try {
       await navigator.clipboard.writeText(link);
@@ -1887,6 +2072,7 @@ export default function Recrutamento() {
 
   const aoMudar = () => {
     carregarTudo();
+    carregarBanco();
     carregarSemana();
     carregarResumo();
     carregarAgenda();
@@ -1903,6 +2089,7 @@ export default function Recrutamento() {
         (!t || semAcento(c.nome).includes(t) || (d.length >= 4 && c.telefone.replace(/\D/g, "").includes(d)) || (c.email ?? "").toLowerCase().includes(t)),
     );
   }, [cands, fv, q]);
+  const nomeStatus = (s: StatusContato) => opcoes?.statusContato.find((x) => x.valor === s)?.rotulo ?? s;
   const nomeEtapa = (e: Etapa) => opcoes?.etapas.find((x) => x.valor === e)?.rotulo ?? e;
 
   const mover = async (id: string, etapa: Etapa) => {
@@ -1988,7 +2175,7 @@ export default function Recrutamento() {
       ["propostas", "Propostas"],
       ["admissoes", "Admissões iniciadas"],
       ["contratados", "Contratados"],
-      ["recusas", "Recusas (não tem interesse)"],
+      ["recusas", "Recusas (sem interesse)"],
       ["incorretos", "Contatos incorretos"],
     ];
     return (
@@ -2416,7 +2603,7 @@ export default function Recrutamento() {
                           acaoAgenda(e, "cancelar");
                         }}
                       >
-                        {cancelar === e.id ? (e.conviteEnviadoEm ? "Confirmar (avisa o candidato)" : "Confirmar cancelamento") : "Cancelar"}
+                        {cancelar === e.id ? (e.conviteEnviadoEm ? "Confirmar (avisa os convidados)" : "Confirmar cancelamento") : "Cancelar"}
                       </button>
                     )}
                     <button className="btn" onClick={() => delAgenda(e)} aria-label="Excluir">
@@ -2431,12 +2618,16 @@ export default function Recrutamento() {
                       <button className="btn" onClick={() => copiarLink(e.meetLink!)}>
                         Copiar link
                       </button>
+                      <button className="btn" onClick={() => copiarTexto(e)}>
+                        Copiar texto
+                      </button>
                       {ativo && (
                         <button className="btn p" onClick={() => setConvite(e)}>
                           {e.conviteEnviadoEm ? "Reenviar convite" : "Enviar convite"}
                         </button>
                       )}
-                      {e.conviteEnviadoEm && <span className="mut" style={{ fontSize: 12 }}>enviado para {e.conviteEmail}</span>}
+                      {e.conviteEnviadoEm && <span className="mut" style={{ fontSize: 12 }}>enviado para {[e.conviteEmail, ...(e.convidados ?? []).map((p) => p.nome || p.email)].filter(Boolean).join(", ")}</span>}
+                      {!e.conviteEnviadoEm && !!e.convidados?.length && <span className="mut" style={{ fontSize: 12 }}>participam: {e.convidados.map((p) => p.nome || p.email).join(", ")}</span>}
                     </div>
                   )}
                   {ativo && !e.meetLink && (e.online || e.candidaturaId) && (
@@ -2609,13 +2800,14 @@ export default function Recrutamento() {
               {l.map((c) => (
                 <div
                   key={c.id}
-                  className="card"
+                  className={`card ${c.statusContato === "SEM_INTERESSE" ? "sem" : ""}`}
                   draggable
                   onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)}
                   onClick={() => setFicha(c.id)}
                   style={c.vaga?.sla ? { borderLeft: `4px solid ${COR_SLA[c.vaga.sla.cor]}` } : undefined}
                 >
                   <b>{c.nome}</b>
+                  <StatusCandidato valor={c.statusContato} rotulo={nomeStatus(c.statusContato)} />
                   <small>{c.vaga?.funcao ?? "—"}</small>
                   {!fv && c.vaga?.colaboradorAtualNome && (
                     <small className="uz-manter-cor" style={{ display: "block", color: "#f59e0b", fontWeight: 800 }}>
@@ -2628,10 +2820,11 @@ export default function Recrutamento() {
                     </div>
                   )}
                   <br />
-                  {c.etapa === "REPROVADO" ? (
-                    <span className="tag w" title={c.reprovadoMotivo ?? undefined}>
-                      Reprovado{c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}
-                    </span>
+                  {SAIDAS.includes(c.etapa) ? (
+                    <>
+                      <span className="tag w">{c.etapa === "DECLINOU" ? "Declinou" : `Reprovado${c.reprovadoPorNome ? ` · ${c.reprovadoPorNome}` : ""}`}</span>
+                      {c.reprovadoMotivo && <small className="motivo" title={c.reprovadoMotivo}>{c.reprovadoMotivo}</small>}
+                    </>
                   ) : c.etapa !== "CONTRATADO" && c.parado ? (
                     <span className="tag w">Parado {ago(c.diasSemAtualizar)}</span>
                   ) : c.etapa === "CONTRATADO" ? (
@@ -3083,6 +3276,8 @@ export default function Recrutamento() {
                 <tr key={c.id} className="c" onClick={() => setFicha(c.id)}>
                   <td>
                     <b>{c.nome}</b>
+                    <br />
+                    <StatusCandidato valor={c.statusContato} rotulo={nomeStatus(c.statusContato)} />
                   </td>
                   <td>{c.vaga ? rotuloVaga(c.vaga) : "—"}</td>
                   <td>
@@ -3105,6 +3300,104 @@ export default function Recrutamento() {
       </div>
     </>
   );
+
+  // ---- Banco de talentos (perfis sem interesse) ----
+  const telaBanco = () => {
+    const t = semAcento(qb.trim());
+    const d = qb.replace(/\D/g, "");
+    const L = banco.filter(
+      (p) =>
+        !t ||
+        semAcento([p.nome, p.email ?? "", ...p.recusas.map((r) => r.vaga)].join(" ")).includes(t) ||
+        (d.length >= 4 && p.telefone.replace(/\D/g, "").includes(d)),
+    );
+    return (
+      <>
+        <div className="top">
+          <div>
+            <h1>Banco de talentos</h1>
+            <span className="mut">Quem ficou com o status “Sem interesse” em alguma vaga entra aqui sozinho.</span>
+          </div>
+          <div className="bar">
+            <input placeholder="Buscar nome, cargo ou telefone" value={qb} onChange={(e) => setQb(e.target.value)} aria-label="Buscar no banco de talentos" style={{ minWidth: 250 }} />
+          </div>
+        </div>
+        <div className="panel scroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Sem interesse em</th>
+                <th>Desde</th>
+                <th>Origem</th>
+                <th>Avaliação</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {L.length ? (
+                L.map((p) => {
+                  const w = linkWhats(p.telefone);
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <b>{p.nome}</b>
+                        <br />
+                        {w ? (
+                          <a href={w} target="_blank" rel="noreferrer" title="Abrir no WhatsApp" style={{ color: "var(--ok)", fontSize: 12, fontWeight: 700 }}>
+                            {p.telefone}
+                          </a>
+                        ) : (
+                          <small className="mut">{p.telefone || p.email || "—"}</small>
+                        )}
+                        {p.reprovacoes.length > 0 && (
+                          <small style={{ display: "block", color: "var(--rd)", fontWeight: 700, maxWidth: 260 }}>
+                            ⚠️ {p.reprovacoes[0].etapaNome}: {p.reprovacoes[0].motivo || "motivo não informado"}
+                          </small>
+                        )}
+                      </td>
+                      <td>
+                        {p.recusas.map((r) => (
+                          <div key={r.candidaturaId}>{r.vaga}</div>
+                        ))}
+                        {p.emAndamento.length > 0 && <small style={{ color: "var(--ok)", fontWeight: 700 }}>Em andamento em: {p.emAndamento.map((x) => x.vaga).join(" · ")}</small>}
+                      </td>
+                      <td>{dataHoraBr(p.recusas[0].em).slice(0, 10)}</td>
+                      <td>{p.origem || "—"}</td>
+                      <td style={{ color: "var(--wn)" }}>{estrelas(p.avaliacao)}</td>
+                      <td>
+                        <div className="bar" style={{ justifyContent: "flex-end" }}>
+                          <button className="btn" onClick={() => setFicha(p.recusas[0].candidaturaId)}>
+                            Abrir ficha
+                          </button>
+                          <button
+                            className="btn p"
+                            disabled={!vagasAtivas.length}
+                            onClick={() => {
+                              setPessoaNova({ id: p.id, nome: p.nome, telefone: p.telefone, email: p.email, origem: p.origem, candidaturas: p.recusas.length, reprovacoes: p.reprovacoes });
+                              setNovoC(true);
+                            }}
+                          >
+                            Colocar em outra vaga
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={6} className="mut">
+                    {banco.length ? "Ninguém encontrado com essa busca." : "Ninguém sem interesse por enquanto."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </>
+    );
+  };
 
   // ---- Modelos de e-mail (+ equipe) ----
   const [rasc, setRasc] = useState<Record<string, { assunto: string; corpo: string }>>({});
@@ -3270,6 +3563,7 @@ export default function Recrutamento() {
     vaga: telaVaga,
     ordens: telaOrdens,
     cands: telaCands,
+    banco: telaBanco,
     modelos: telaModelos,
   };
   const itens: [Vista, string, ReactNode?][] = [
@@ -3281,6 +3575,7 @@ export default function Recrutamento() {
     ["vagas", "Vagas", vagasAtivas.length],
     ["ordens", "Ordens de implantação", ordens.length],
     ["cands", "Candidatos", cands.length],
+    ["banco", "Banco de talentos", banco.length || ""],
     ["modelos", "Modelos de e-mail"],
   ];
   const ordemAberta = ordens.find((o) => o.id === ordemVer) ?? null;
@@ -3360,12 +3655,13 @@ export default function Recrutamento() {
           e={convite}
           aoFechar={() => setConvite(null)}
           aoEnviar={() => {
-            setToasts((l) => [...l, { id: `conv-${Date.now()}`, titulo: "Convite enviado", texto: `${convite.candidatoNome || convite.titulo} recebeu o convite pelo Google Agenda.` }]);
+            setToasts((l) => [...l, { id: `conv-${Date.now()}`, titulo: "Convite enviado", texto: `O Google Agenda enviou o convite de ${convite.candidatoNome || convite.titulo}.` }]);
             setConvite(null);
             carregarAgenda();
           }}
         />
       )}
+      {texto && <TextoEntrevista e={texto} aoFechar={() => setTexto(null)} />}
       {remarcar && (
         <RemarcarJanela
           e={remarcar}
@@ -3395,10 +3691,15 @@ export default function Recrutamento() {
         <NovoCandidato
           vagas={vagasAtivas}
           opcoes={opcoes}
-          vagaInicial={view === "vaga" ? vd : fv}
-          aoFechar={() => setNovoC(false)}
+          vagaInicial={view === "vaga" ? vd : view === "banco" ? "" : fv}
+          pessoaInicial={pessoaNova}
+          aoFechar={() => {
+            setNovoC(false);
+            setPessoaNova(null);
+          }}
           aoCriar={(id) => {
             setNovoC(false);
+            setPessoaNova(null);
             aoMudar();
             setFicha(id);
           }}
