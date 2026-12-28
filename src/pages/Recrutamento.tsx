@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "./Recrutamento.css";
+import { TelaVt, VtFicha } from "./RecrutamentoVt";
 import SlaSelo, { COR_SLA } from "../components/SlaSelo";
 import logoTalentos from "../assets/ulrik-talentos-logo.jpg";
 import { getPerfil } from "../lib/api";
@@ -44,8 +45,8 @@ import {
 // e-mail. Só perfil RH e Administrador Master. As vagas vêm da Gestão de
 // vagas (aprovadas) e o RH também pode abrir vaga direto aqui.
 
-type Vista = "painel" | "numeros" | "agenda" | "rh" | "funil" | "vagas" | "vaga" | "ordens" | "cands" | "banco" | "modelos";
-const VISTAS: Vista[] = ["painel", "numeros", "agenda", "rh", "funil", "vagas", "vaga", "ordens", "cands", "banco", "modelos"];
+type Vista = "painel" | "numeros" | "agenda" | "rh" | "funil" | "vagas" | "vaga" | "ordens" | "cands" | "banco" | "vt" | "modelos";
+const VISTAS: Vista[] = ["painel", "numeros", "agenda", "rh", "funil", "vagas", "vaga", "ordens", "cands", "banco", "vt", "modelos"];
 const ETAPAS: Etapa[] = ["TRIAGEM", "ENTREVISTA_RH", "ENTREVISTA_GESTOR", "PROPOSTA", "ADMISSAO", "CONTRATADO", "REPROVADO", "DECLINOU"];
 // Etapas de saída (pedem o motivo).
 const SAIDAS: Etapa[] = ["REPROVADO", "DECLINOU"];
@@ -121,7 +122,7 @@ function tempoMedio(dias: number[]) {
 }
 
 // Janela lateral (ficha) ou central (formulários), por cima de tudo.
-function Camada({ children, aoFechar, tipo = "dr" }: { children: ReactNode; aoFechar: () => void; tipo?: "dr" | "md" | "mdw" }) {
+function Camada({ children, aoFechar, tipo = "dr" }: { children: ReactNode; aoFechar: () => void; tipo?: "dr" | "md" | "mdw" | "xl" }) {
   const tema = useContext(TemaCtx);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
@@ -130,7 +131,7 @@ function Camada({ children, aoFechar, tipo = "dr" }: { children: ReactNode; aoFe
   }, [aoFechar]);
   return createPortal(
     <div className="ut ov" data-theme={tema} onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
-      <div className={tipo === "dr" ? "dr" : tipo === "md" ? "dr md" : "dr md wide"} role="dialog" aria-modal="true">
+      <div className={tipo === "dr" ? "dr" : tipo === "md" ? "dr md" : tipo === "xl" ? "dr md xl" : "dr md wide"} role="dialog" aria-modal="true">
         {children}
       </div>
     </div>,
@@ -733,6 +734,17 @@ function Ficha({
             valor={c.admissao.inicio}
             encerrada={c.etapa === "CONTRATADO" && c.vagaDetalhe?.status === "CONCLUIDA"}
             aoSalvar={(v) => alterar({ admissaoInicio: v })}
+          />
+        )}
+
+        {(c.etapa === "PROPOSTA" || c.etapa === "ADMISSAO" || c.etapa === "CONTRATADO") && (
+          <VtFicha
+            id={c.id}
+            versao={`${c.etapa}|${c.admissao.inicio}|${c.eventos.filter((e) => e.tipo === "MENSAGEM").length}`}
+            aoMudar={() => {
+              carregar();
+              aoMudar();
+            }}
           />
         )}
 
@@ -3666,6 +3678,7 @@ export default function Recrutamento() {
     ordens: telaOrdens,
     cands: telaCands,
     banco: telaBanco,
+    vt: () => <TelaVt Janela={Camada} aoAbrirFicha={setFicha} />,
     modelos: telaModelos,
   };
   const itens: [Vista, string, ReactNode?][] = [
@@ -3678,6 +3691,7 @@ export default function Recrutamento() {
     ["ordens", "Ordens de implantação", ordens.length],
     ["cands", "Candidatos", cands.length],
     ["banco", "Banco de talentos", banco.length || ""],
+    ["vt", "Solicitação de VT"],
     ["modelos", "Modelos de e-mail"],
   ];
   const ordemAberta = ordens.find((o) => o.id === ordemVer) ?? null;

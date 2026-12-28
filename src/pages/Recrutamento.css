@@ -114,3 +114,20 @@
 .ut .etps > span.ok { background: var(--oks); color: var(--ok); border-color: transparent; }
 .ut .subst { display: block; color: #b45309; font-weight: 800; }
 .ut[data-theme="dark"] .subst { color: #f59e0b; }
+/* Solicitação de VT: foto ao lado dos campos. */
+.ut .xl { width: min(1080px, 96%); max-height: 94vh; }
+.ut .vt2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+.ut .vtfoto { border: 1px solid var(--ln); border-radius: 10px; overflow: auto; height: 74vh; background: var(--bg); }
+.ut .dois { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ut .vtdias { border: 1px solid var(--ln); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.ut .vtdias .btn { justify-self: start; }
+.ut .vttotal { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--ln); padding-top: 8px; }
+.ut .vttotal b { font-size: 22px; font-weight: 800; }
+@media (max-width: 800px) {
+  .ut .vt2 { grid-template-columns: 1fr; }
+  .ut .vtfoto { height: 42vh; }
+}
+.ut .resp { margin: 12px 0; display: grid; }
+.ut .resp > div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--ln); }
+.ut .resp dt { color: var(--mut); font-size: 13px; }
+.ut .resp dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
