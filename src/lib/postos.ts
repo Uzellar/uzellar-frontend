@@ -55,9 +55,22 @@ export const ROTULO_COBERTURA: Record<string, string> = {
   TROCA: "Troca com",
 };
 
-export const REGRAS: { valor: string; rotulo: string; referencia?: string }[] = [
-  { valor: "IMPAR", rotulo: "12x36 — dias ímpares (turma 1)" },
-  { valor: "PAR", rotulo: "12x36 — dias pares (turma 2)" },
+// 12x36 não para na virada do mês: depois de mês com 31 dias as turmas trocam
+// de lado. Mesma conta do servidor (postos-escala.util.ts, turmaDoDia).
+export function diasDaTurma(turma: "IMPAR" | "PAR", data = hojeBrasilia()): "ímpares" | "pares" {
+  const [a, m] = data.split("-").map(Number);
+  const trocou = Math.abs(Math.round((Date.UTC(a, m - 1, 1) - Date.UTC(2026, 11, 1)) / 86_400_000)) % 2 === 1;
+  return (turma === "IMPAR") !== trocou ? "ímpares" : "pares";
+}
+
+function rotuloTurma(turma: "IMPAR" | "PAR"): string {
+  const hoje = hojeBrasilia();
+  return `12x36 — dias ${diasDaTurma(turma, hoje)} em ${hoje.slice(5, 7)}/${hoje.slice(0, 4)} (turma ${turma === "IMPAR" ? 1 : 2})`;
+}
+
+export const REGRAS: { valor: string; readonly rotulo: string; referencia?: string }[] = [
+  { valor: "IMPAR", get rotulo() { return rotuloTurma("IMPAR"); } },
+  { valor: "PAR", get rotulo() { return rotuloTurma("PAR"); } },
   { valor: "SEG_SEX", rotulo: "Segunda a sexta" },
   { valor: "SEG_SAB", rotulo: "Segunda a sábado" },
   { valor: "TER_DOM", rotulo: "Terça a domingo" },
