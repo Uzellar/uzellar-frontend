@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-d
 import { API_URL, authHeaders, getToken, getPerfil, getSetor, setSetor, ehAdminMaster, ehCliente, ehSupervisorPublico, perfilEstaEm, guardarRetorno } from "./lib/api";
 import Login from "./pages/Login";
 import SolicitacaoForm from "./pages/SolicitacaoForm";
+import VtFormulario from "./pages/VtFormulario";
 import Dashboard from "./pages/Dashboard";
 import DashboardSupervisao from "./pages/DashboardSupervisao";
 import TrocarSenha from "./pages/TrocarSenha";
@@ -165,6 +166,8 @@ export default function App() {
       <Routes>
         {/* Pública — sem login, é o que o morador usa */}
         <Route path="/atender/:condominioId" element={<SolicitacaoForm />} />
+        {/* Formulário de VT do colaborador: abre pelo link do WhatsApp, sem login. */}
+        <Route path="/vt/:token" element={<VtFormulario />} />
         {/* Escola Ulrik (12/2026): prova do colaborador pelo QR Code — sem login */}
         <Route path="/escola/:condominioId" element={<EscolaProva />} />
         <Route
