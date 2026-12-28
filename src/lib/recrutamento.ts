@@ -3,7 +3,7 @@ import { apiRh } from "./rh";
 // Portal de RH — Recrutamento (Ulrik Talentos), Fase 1 (12/2026).
 // Só perfil RH e Administrador Master. Rotas em /api/rh/recrutamento.
 
-export type Etapa = "TRIAGEM" | "ENTREVISTA_RH" | "ENTREVISTA_GESTOR" | "PROPOSTA" | "ADMISSAO" | "CONTRATADO" | "REPROVADO";
+export type Etapa = "TRIAGEM" | "ENTREVISTA_RH" | "ENTREVISTA_GESTOR" | "PROPOSTA" | "ADMISSAO" | "CONTRATADO" | "REPROVADO" | "DECLINOU";
 export type ReprovadoPor = "RH" | "GESTOR" | "DECLINIO";
 export type StatusContato =
   | "AGUARDANDO"
@@ -84,7 +84,32 @@ export interface CandidatoLista {
   criadoPorNome: string | null;
 }
 
+// Reprovação ou declínio anterior da pessoa (28/12/2026).
+export interface Reprovacao {
+  id: string;
+  etapa: Etapa;
+  etapaNome: string;
+  porNome: string | null;
+  motivo: string | null;
+  em: string;
+  vaga: string;
+}
+
+// Banco de talentos: pessoas com o status "Sem interesse" em alguma vaga.
+export interface PessoaBanco {
+  id: string;
+  nome: string;
+  telefone: string;
+  email: string | null;
+  origem: string | null;
+  avaliacao: number | null;
+  recusas: { candidaturaId: string; vaga: string; cargo: string; em: string; porNome: string | null }[];
+  emAndamento: { candidaturaId: string; vaga: string }[];
+  reprovacoes: Reprovacao[];
+}
+
 export interface CandidatoDetalhe extends CandidatoLista {
+  reprovacoesAnteriores?: Reprovacao[];
   telefoneDigitos: string;
   combinado: { ordemId: string; tomador: string; salario: string; escala: string; beneficios: string } | null;
   admissao: { inicio: string; salario: string; escala: string };
@@ -171,6 +196,7 @@ export interface PessoaBusca {
   email: string | null;
   origem: string | null;
   candidaturas: number;
+  reprovacoes?: Reprovacao[];
 }
 
 export const NOMES_NUMEROS: [keyof Numeros, string][] = [
@@ -192,6 +218,7 @@ export const COR_ETAPA: Record<Etapa, string> = {
   ADMISSAO: "#34d399",
   CONTRATADO: "#22c55e",
   REPROVADO: "#f87171",
+  DECLINOU: "#fb923c",
 };
 
 export const COR_CONTATO: Record<StatusContato, string> = {
@@ -260,6 +287,13 @@ export interface ItemAgenda {
   googleErro?: string | null;
   conviteEmail?: string | null;
   conviteEnviadoEm?: string | null;
+  // Outras pessoas da entrevista (gestor, outro entrevistador).
+  convidados?: Convidado[];
+}
+
+export interface Convidado {
+  nome?: string | null;
+  email: string;
 }
 
 export interface StatusGoogle {
