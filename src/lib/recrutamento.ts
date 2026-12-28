@@ -48,6 +48,8 @@ export interface VagaRecrutamento {
   local: string | null;
   posicoes: number;
   abertaPeloRh: boolean;
+  // Link de um arquivo ou documento da vaga.
+  link?: string | null;
   contratadoNome: string | null;
   criadoEm: string;
   candidatos: number;
@@ -80,6 +82,7 @@ export interface CandidatoLista {
   reprovadoPorNome?: string | null;
   reprovadoMotivo?: string | null;
   temFoto?: boolean;
+  inicio?: string | null;
   criadoEm: string;
   criadoPorNome: string | null;
 }
