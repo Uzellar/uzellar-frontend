@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CORES, FONTES } from "../theme";
 import { normalizarBusca } from "./SeletorCondominio";
 import { estiloRotulo, type Uniforme } from "../lib/estoque";
+import { limpo } from "./Emoji";
+import { destaque } from "../lib/destaque";
 
 // Campo "Uniforme e tamanho" com barra de pesquisa (telas de Entradas e
 // Saídas do estoque). Substitui o <select> comum, que ficava longo e com
@@ -85,7 +87,7 @@ export default function SeletorUniforme({
             padding: "0 10px",
             borderRadius: 8,
             background: "rgba(255,255,255,0.04)",
-            border: `1px solid ${aberto ? CORES.vermelhoBorda : "rgba(255,255,255,0.08)"}`,
+            border: `1px solid ${aberto ? destaque().borda : "rgba(255,255,255,0.08)"}`,
             color: selecionado ? "#fff" : CORES.textoSecundario,
             fontSize: 13,
             fontFamily: "inherit",
@@ -128,7 +130,7 @@ export default function SeletorUniforme({
                   }
                   if (e.key === "Escape") setAberto(false);
                 }}
-                placeholder={material ? "🔍 Pesquisar material ou embalagem..." : "🔍 Pesquisar uniforme ou tamanho..."}
+                placeholder={material ? limpo("🔍 Pesquisar material ou embalagem...") : limpo("🔍 Pesquisar uniforme ou tamanho...")}
                 style={{
                   width: "100%",
                   height: 34,
@@ -180,10 +182,10 @@ export default function SeletorUniforme({
                             width: "100%",
                             textAlign: "left",
                             padding: "8px 14px 8px 22px",
-                            background: ativo ? CORES.vermelhoSuave : "transparent",
+                            background: ativo ? destaque().suave : "transparent",
                             color: "#fff",
                             border: "none",
-                            borderLeft: ativo ? `3px solid ${CORES.vermelho}` : "3px solid transparent",
+                            borderLeft: ativo ? `3px solid ${destaque().forte}` : "3px solid transparent",
                             fontSize: 13,
                             fontFamily: FONTES.corpo,
                             cursor: "pointer",

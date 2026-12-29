@@ -11,6 +11,8 @@ import { linkSuporte } from "../lib/tema";
 import BotaoTema from "./BotaoTema";
 import BuscaGeral from "./BuscaGeral";
 import SinoPendencias, { temPainel } from "./SinoPendencias";
+import CascaMaster from "./CascaMaster";
+import { SECOES_MASTER, nomeCompleto } from "../lib/menuMaster";
 
 interface Item {
   rota: string;
@@ -22,7 +24,9 @@ interface Grupo {
   itens: Item[];
 }
 
-// Menu do Administrador Master — grupos por rotina de trabalho (11/2026).
+// Grupos por rotina de trabalho (11/2026). Desde 12/2026 o menu do
+// Administrador Master fica em lib/menuMaster.ts; esta lista continua como
+// base do menu do Responsável pelo estoque.
 const GRUPOS_ADMIN: Grupo[] = [
   {
     titulo: "Postos e equipe",
@@ -169,6 +173,8 @@ function inserirAntesDeConfiguracoes(base: Grupo[], grupo: Grupo): Grupo[] {
 
 // Grupos do menu para quem está logado (também usados na tela de Atalhos).
 export function gruposDoUsuario(): Grupo[] {
+  // Administrador Master (12/2026): mesmas telas, agrupadas nas seções novas.
+  if (ehAdminMaster()) return SECOES_MASTER.map((g) => ({ titulo: g.titulo, itens: g.telas.map((t) => ({ rota: t.rota, rotulo: nomeCompleto(t) })) }));
   // Cliente da Ulrik (12/2026): só o Portal do Cliente.
   if (perfilEstaEm("CLIENTE")) return [{ titulo: "Portal do Cliente", itens: [{ rota: "/portal", rotulo: "Portal do Cliente" }] }];
   let base = gruposPorPerfil();
@@ -263,7 +269,13 @@ const PRIORIDADE_BARRA: { rota: string; rotulo: string }[] = [
 // cima, nome do produto embaixo, e as opções de navegação em grupos
 // que abrem e fecham. No celular, vira barra no topo + menu + barra
 // inferior.
+// Administrador Master (Filipi e Eder) usa a moldura nova (CascaMaster,
+// 12/2026); os demais perfis continuam com o menu abaixo.
 export default function NavAdmin() {
+  return ehAdminMaster() ? <CascaMaster /> : <NavPadrao />;
+}
+
+function NavPadrao() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [, setVersaoMenu] = useState(0);

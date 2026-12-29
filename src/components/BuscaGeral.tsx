@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import Icone, { type NomeIcone } from "./Icone";
 import { API_URL, authHeaders } from "../lib/api";
 import { CORES, FONTES, STATUS, SUPERFICIE } from "../theme";
+import { infoTela, simboloTela } from "../lib/telas";
+import { lerRecentes } from "../lib/inicio";
+import { nomeCompleto, type SecaoMenu } from "../lib/menuMaster";
 
 // Busca geral (12/2026, modernização). Procura condomínios, postos,
 // colaboradores, solicitações (protocolo) e contratos do estoque numa
@@ -46,7 +49,32 @@ function primeiraRota(rotas: Set<string>, opcoes: string[]) {
   return opcoes.find((r) => rotas.has(r)) ?? null;
 }
 
-export default function BuscaGeral({ rotas, onFechar }: { rotas: Set<string>; onFechar: () => void }) {
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+// Telas do menu (12/2026, só para quem passa "secoes" = Administrador
+// Master): sem nada digitado, mostra as últimas abertas e todas as telas
+// por seção; digitando, filtra pelo nome, pela seção ou pela descrição.
+function telasDaBusca(secoes: SecaoMenu[], termo: string): Item[] {
+  const todas = secoes.flatMap((s) => s.telas.map((t) => ({ secao: s.titulo, rota: t.rota, nome: nomeCompleto(t), curto: t.rotulo, antes: t.antes })));
+  const item = (t: (typeof todas)[number], categoria: string): Item => ({ chave: `${categoria}-${t.rota}`, categoria, icone: simboloTela(t.rota), titulo: t.nome, detalhe: categoria === "Telas" ? `${t.secao}${t.antes ? ` · antes: ${t.antes}` : ""}` : infoTela(t.rota).descricao, rota: t.rota });
+  const palavras = semAcento(termo).split(/\s+/).filter(Boolean);
+  if (palavras.length === 0) {
+    const recentes = lerRecentes().flatMap((r) => todas.filter((t) => t.rota === r.rota)).slice(0, 4);
+    return [...recentes.map((t) => item(t, "Abertas recentemente")), ...todas.map((t) => item(t, t.secao))];
+  }
+  const nota = (t: (typeof todas)[number]) => {
+    const nome = semAcento(`${t.nome} ${t.curto} ${t.antes ?? ""}`);
+    if (palavras.every((p) => nome.includes(p))) return 2;
+    return palavras.every((p) => semAcento(`${nome} ${t.secao} ${infoTela(t.rota).descricao}`).includes(p)) ? 1 : 0;
+  };
+  return todas
+    .filter((t) => nota(t) > 0)
+    .sort((a, b) => nota(b) - nota(a))
+    .slice(0, 6)
+    .map((t) => item(t, "Telas"));
+}
+
+export default function BuscaGeral({ rotas, secoes, onFechar }: { rotas: Set<string>; secoes?: SecaoMenu[]; onFechar: () => void }) {
   const navigate = useNavigate();
   const [termo, setTermo] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -95,8 +123,8 @@ export default function BuscaGeral({ rotas, onFechar }: { rotas: Set<string>; on
   }, [termo]);
 
   const itens = useMemo<Item[]>(() => {
-    if (!resultado) return [];
-    const lista: Item[] = [];
+    const lista: Item[] = secoes ? telasDaBusca(secoes, termo) : [];
+    if (!resultado) return lista;
     const rotaCondominio = primeiraRota(rotas, ["/condominios", "/rotas", "/anotacoes", "/solicitacoes"]);
     if (rotaCondominio) {
       for (const c of resultado.condominios)
@@ -132,7 +160,7 @@ export default function BuscaGeral({ rotas, onFechar }: { rotas: Set<string>; on
         lista.push({ chave: `k-${c.id}`, categoria: "Contratos", icone: "contrato", titulo: c.nome, detalhe: [c.codigo, c.setor === "PUBLICO" ? "Setor público" : "Setor privado"].filter(Boolean).join(" · "), rota: rotaContrato });
     }
     return lista;
-  }, [resultado, rotas]);
+  }, [resultado, rotas, secoes, termo]);
 
   const categorias = useMemo(() => {
     const mapa = new Map<string, Item[]>();
@@ -169,7 +197,7 @@ export default function BuscaGeral({ rotas, onFechar }: { rotas: Set<string>; on
             ref={campo}
             value={termo}
             onChange={(e) => setTermo(e.target.value)}
-            placeholder="Buscar condomínio, posto, colaborador, protocolo…"
+            placeholder={secoes ? "Buscar tela, condomínio, posto, colaborador, protocolo…" : "Buscar condomínio, posto, colaborador, protocolo…"}
             aria-label="O que você procura?"
             style={{ flex: 1, minWidth: 0, height: 54, background: "transparent", border: "none", outline: "none", color: CORES.texto, fontSize: 16, fontFamily: FONTES.corpo }}
           />
@@ -179,7 +207,7 @@ export default function BuscaGeral({ rotas, onFechar }: { rotas: Set<string>; on
         </label>
 
         <div style={{ overflowY: "auto", padding: 8 }}>
-          {termo.trim().length < 2 && <p style={{ margin: 0, padding: "14px 10px", fontSize: 14, color: "#A1A1AA" }}>Digite pelo menos 2 letras. Ex.: nome do condomínio, do colaborador ou o protocolo de uma solicitação.</p>}
+          {!secoes && termo.trim().length < 2 && <p style={{ margin: 0, padding: "14px 10px", fontSize: 14, color: "#A1A1AA" }}>Digite pelo menos 2 letras. Ex.: nome do condomínio, do colaborador ou o protocolo de uma solicitação.</p>}
           {carregando && termo.trim().length >= 2 && !resultado && <p style={{ margin: 0, padding: "14px 10px", fontSize: 14, color: "#A1A1AA" }}>Buscando…</p>}
           {erro && <p style={{ margin: 0, padding: "14px 10px", fontSize: 14, color: STATUS.atencaoTexto }}>{erro}</p>}
           {resultado && !erro && itens.length === 0 && termo.trim().length >= 2 && !carregando && (
