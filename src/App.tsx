@@ -45,6 +45,7 @@ import PortalRh from "./pages/PortalRh";
 import EscolaProva from "./pages/EscolaProva";
 import EscolaUlrik from "./pages/EscolaUlrik";
 import Atalhos from "./pages/Atalhos";
+import InicioMaster from "./pages/InicioMaster";
 import PortalCliente from "./pages/PortalCliente";
 import ClientesPortal from "./pages/ClientesPortal";
 import Recrutamento from "./pages/Recrutamento";
@@ -239,7 +240,7 @@ export default function App() {
           path="/inicio"
           element={
             <RotaProtegida>
-              <Atalhos />
+              {ehAdminMaster() ? <InicioMaster /> : <Atalhos />}
             </RotaProtegida>
           }
         />
