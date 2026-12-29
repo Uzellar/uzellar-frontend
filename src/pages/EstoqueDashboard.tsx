@@ -15,6 +15,8 @@ import {
   type Setor,
   type Uniforme,
 } from "../lib/estoque";
+import Emoji from "../components/Emoji";
+import { ehAdminMaster } from "../lib/api";
 
 // Dashboard do Estoque de uniformes (Fase 3) — Admin Master e
 // Responsável pelo estoque. Dados de GET /api/estoque/dashboard.
@@ -124,7 +126,7 @@ function compararTamanho(a: string, b: string) {
 
 const COR_ENTRADA = "#22c55e";
 const COR_SAIDA = "#f59e0b";
-const COR_SETOR: Record<string, string> = { PUBLICO: "#60a5fa", PRIVADO: "#FF3B3B", SEM_SETOR: "#8a8a8a" };
+const COR_SETOR: Record<string, string> = { PUBLICO: "#60a5fa", get PRIVADO() { return ehAdminMaster() ? "#a78bfa" : "#FF3B3B"; }, SEM_SETOR: "#8a8a8a" };
 const numero = (n: number) => n.toLocaleString("pt-BR");
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const estiloTooltip = { background: "#1a1a1a", border: `1px solid ${CORES.borda}`, borderRadius: 10, fontSize: 12 };
@@ -332,7 +334,7 @@ export default function EstoqueDashboard() {
 
           {(c.entradasSemValor > 0 || c.saidasSemValor > 0) && (
             <p style={{ fontSize: 12, color: "#f59e0b", margin: 0 }}>
-              ⚠ Peças sem valor unitário ficaram fora dos totais em R$
+              <Emoji>⚠ </Emoji>Peças sem valor unitário ficaram fora dos totais em R$
               {c.entradasSemValor > 0 ? ` — entradas: ${numero(c.entradasSemValor)} pç` : ""}
               {c.saidasSemValor > 0 ? ` — saídas: ${numero(c.saidasSemValor)} pç` : ""}. Preencha o valor no cadastro do uniforme.
             </p>

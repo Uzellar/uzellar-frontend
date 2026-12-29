@@ -19,6 +19,7 @@ import {
   type RequisicaoDetalhe,
   type Setor,
 } from "../lib/estoque";
+import { limpo } from "../components/Emoji";
 
 // Nova requisição de uniformes (Supervisor e Admin Master).
 // Desde 11/2026: quem pede DIGITA o nome do contrato (não precisa estar
@@ -341,7 +342,7 @@ export default function EstoqueRequisicaoNova() {
                           const lista = porNome.get(nome) ?? [];
                           mudar(l.chave, { nome, uniformeId: lista.length === 1 ? lista[0].id : "" });
                         }}
-                        placeholderBusca="🔍 Pesquisar uniforme..."
+                        placeholderBusca={limpo("🔍 Pesquisar uniforme...")}
                         vazio="Nenhum uniforme encontrado."
                       />
                       <Campo rotulo="Qtd.">

@@ -17,6 +17,7 @@ import {
   type KitUniforme,
   type Setor,
 } from "../lib/estoque";
+import { limpo } from "../components/Emoji";
 
 // Kits por contrato e função (11/2026): o que cada função recebe de
 // uniforme, com quantidade e valor — base do desconto em rescisão.
@@ -144,7 +145,7 @@ export default function EstoqueKits() {
               opcoes={opcoes}
               valor={escolhido}
               onChange={setEscolhido}
-              placeholderBusca="🔍 Pesquisar contrato..."
+              placeholderBusca={limpo("🔍 Pesquisar contrato...")}
               vazio="Nenhum contrato encontrado."
             />
             {setor === "PUBLICO" && semKit > 0 && (

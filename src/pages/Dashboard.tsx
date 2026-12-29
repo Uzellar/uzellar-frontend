@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts";
-import { API_URL, authHeaders } from "../lib/api";
+import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES, estiloCartaoVidro } from "../theme";
+import { CORES, FONTES, STATUS, estiloCartaoVidro } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
 import AvisoVisitaAndamento from "../components/AvisoVisitaAndamento";
+import { destaque } from "../lib/destaque";
 
 // Painel principal do administrador — primeira tela que aparece ao
 // logar. Números e gráficos vêm de GET /api/dashboard?condominioId=...
@@ -36,7 +37,7 @@ function Cartao({ rotulo, valor, destaque }: { rotulo: string; valor: string | n
           fontSize: 26,
           fontWeight: 900,
           margin: 0,
-          color: destaque ? CORES.vermelho : CORES.texto,
+          color: destaque ? (ehAdminMaster() ? STATUS.pendente : CORES.vermelho) : CORES.texto,
           fontFamily: FONTES.titulo,
           letterSpacing: "-0.02em",
         }}
@@ -113,6 +114,7 @@ export default function Dashboard() {
         <div style={{ maxWidth: 980, margin: "0 auto" }}>
           <AvisoVisitaAndamento />
           <p
+            className="uz-titulo"
             style={{
               fontSize: 26,
               fontWeight: 900,
@@ -122,7 +124,7 @@ export default function Dashboard() {
               letterSpacing: "-0.03em",
             }}
           >
-            Dashboard
+            {ehAdminMaster() ? "Indicadores dos condôminos" : "Dashboard"}
           </p>
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 16px", fontFamily: FONTES.corpo }}>
             Visão geral das solicitações
@@ -150,7 +152,7 @@ export default function Dashboard() {
                   <XAxis dataKey="rotulo" tick={{ fill: CORES.textoMuted, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: CORES.textoMuted, fontSize: 11 }} axisLine={false} tickLine={false} width={24} allowDecimals={false} />
                   <Tooltip contentStyle={{ background: "#1a1a1a", border: `1px solid ${CORES.borda}`, borderRadius: 10, fontSize: 12 }} labelStyle={{ color: CORES.texto }} />
-                  <Bar dataKey="quantidade" fill={CORES.vermelho} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="quantidade" fill={destaque().forte} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </PainelCard>
@@ -162,7 +164,7 @@ export default function Dashboard() {
                   <XAxis dataKey="rotulo" tick={{ fill: CORES.textoMuted, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: CORES.textoMuted, fontSize: 11 }} axisLine={false} tickLine={false} width={24} allowDecimals={false} />
                   <Tooltip contentStyle={{ background: "#1a1a1a", border: `1px solid ${CORES.borda}`, borderRadius: 10, fontSize: 12 }} labelStyle={{ color: CORES.texto }} />
-                  <Line type="monotone" dataKey="quantidade" stroke={CORES.vermelho} strokeWidth={2} dot={{ r: 3, fill: CORES.vermelho }} />
+                  <Line type="monotone" dataKey="quantidade" stroke={destaque().forte} strokeWidth={2} dot={{ r: 3, fill: destaque().forte }} />
                 </LineChart>
               </ResponsiveContainer>
             </PainelCard>
@@ -179,7 +181,7 @@ export default function Dashboard() {
                       <span>{r.quantidade}</span>
                     </div>
                     <div style={{ height: 6, borderRadius: 4, background: "rgba(255,255,255,0.06)" }}>
-                      <div style={{ height: 6, borderRadius: 4, background: CORES.vermelho, width: `${(r.quantidade / maiorRanking) * 100}%` }} />
+                      <div style={{ height: 6, borderRadius: 4, background: destaque().forte, width: `${(r.quantidade / maiorRanking) * 100}%` }} />
                     </div>
                   </div>
                 ))}

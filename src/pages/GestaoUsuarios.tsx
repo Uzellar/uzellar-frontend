@@ -90,7 +90,7 @@ function EscolhaSetor({ valor, onChange }: { valor: Setor | null; onChange: (s: 
               padding: "6px 12px",
               borderRadius: 8,
               border: valor === v ? "none" : "1px solid rgba(255,255,255,0.08)",
-              background: valor === v ? "#FF3B3B" : "transparent",
+              background: valor === v ? STATUS.acao : "transparent",
               color: valor === v ? "#fff" : "#aaa",
               cursor: "pointer",
             }}
@@ -223,7 +223,7 @@ export default function GestaoUsuarios() {
       <div style={{ maxWidth: 720, margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
           <div>
-            <p style={{ fontSize: 22, fontWeight: 900, margin: 0, color: CORES.texto, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Configuração de usuários</p>
+            <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, margin: 0, color: CORES.texto, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Configuração de usuários</p>
             <p style={{ fontSize: 13, color: "#8a8a8a", margin: "2px 0 0" }}>Quem tem acesso ao painel do Uzellar</p>
           </div>
           <button
@@ -270,7 +270,7 @@ export default function GestaoUsuarios() {
                     padding: "6px 12px",
                     borderRadius: 8,
                     border: perfil === p ? "none" : "1px solid rgba(255,255,255,0.08)",
-                    background: perfil === p ? "#FF3B3B" : "transparent",
+                    background: perfil === p ? STATUS.acao : "transparent",
                     color: perfil === p ? "#fff" : "#aaa",
                   }}
                 >
@@ -303,7 +303,7 @@ export default function GestaoUsuarios() {
                         padding: "6px 12px",
                         borderRadius: 8,
                         border: condominioIds.includes(c.id) ? "none" : "1px solid rgba(255,255,255,0.08)",
-                        background: condominioIds.includes(c.id) ? "#FF3B3B" : "transparent",
+                        background: condominioIds.includes(c.id) ? STATUS.acao : "transparent",
                         color: condominioIds.includes(c.id) ? "#fff" : "#aaa",
                       }}
                     >
@@ -543,7 +543,7 @@ function CartaoUsuario({
                   padding: "6px 12px",
                   borderRadius: 8,
                   border: perfil === p ? "none" : "1px solid rgba(255,255,255,0.08)",
-                  background: perfil === p ? "#FF3B3B" : "transparent",
+                  background: perfil === p ? STATUS.acao : "transparent",
                   color: perfil === p ? "#fff" : "#aaa",
                   cursor: "pointer",
                 }}
@@ -577,7 +577,7 @@ function CartaoUsuario({
                       padding: "6px 12px",
                       borderRadius: 8,
                       border: condominioIds.includes(c.id) ? "none" : "1px solid rgba(255,255,255,0.08)",
-                      background: condominioIds.includes(c.id) ? "#FF3B3B" : "transparent",
+                      background: condominioIds.includes(c.id) ? STATUS.acao : "transparent",
                       color: condominioIds.includes(c.id) ? "#fff" : "#aaa",
                       cursor: "pointer",
                     }}

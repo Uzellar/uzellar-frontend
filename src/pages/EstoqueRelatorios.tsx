@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import EstoquePagina, { Campo } from "../components/EstoquePagina";
-import { API_URL, authHeaders } from "../lib/api";
+import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import { CORES } from "../theme";
 import {
   apiEstoque,
@@ -194,7 +194,7 @@ export default function EstoqueRelatorios() {
                       flex: 1,
                       padding: "9px 10px",
                       color: "#fff",
-                      borderColor: f === "pdf" ? "rgba(255,59,59,0.45)" : "rgba(34,197,94,0.45)",
+                      borderColor: ehAdminMaster() ? "rgba(255,255,255,0.16)" : f === "pdf" ? "rgba(255,59,59,0.45)" : "rgba(34,197,94,0.45)",
                       opacity: baixando !== null && baixando !== chave ? 0.5 : 1,
                       cursor: baixando !== null ? "wait" : "pointer",
                     }}

@@ -3,6 +3,7 @@ import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES, STATUS } from "../theme";
 import { normalizarBusca } from "../components/SeletorCondominio";
+import Emoji, { limpo } from "../components/Emoji";
 
 // Aba dedicada ao relatório do fluxo de LIMPEZA (reclamação do
 // morador) — o relatório de Supervisão (visitas) fica na aba
@@ -88,11 +89,11 @@ export default function Relatorios() {
       <div style={{ flex: 1, padding: "2rem 1.5rem" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+            <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
               Relatórios
             </p>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#4ade80", background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-              🧹 Limpeza
+            <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#4ade80", background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+              <Emoji>🧹 </Emoji>Limpeza
             </span>
           </div>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 20px" }}>
@@ -135,7 +136,7 @@ export default function Relatorios() {
               <input
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="🔍 Pesquisar condomínio..."
+                placeholder={limpo("🔍 Pesquisar condomínio...")}
                 style={{ height: 38, maxWidth: 420, borderRadius: 10, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "#fff", padding: "0 12px", fontSize: 13, outline: "none" }}
               />
               {condominios.filter((c) => normalizarBusca(c.nome).includes(normalizarBusca(busca))).length === 0 && (

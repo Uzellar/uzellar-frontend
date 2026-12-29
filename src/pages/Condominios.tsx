@@ -3,6 +3,7 @@ import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
+import Emoji from "../components/Emoji";
 
 type TipoServico = "LIMPEZA" | "MANUTENCAO" | "PORTARIA" | "SEGURANCA";
 const SERVICO_LABEL: Record<TipoServico, string> = {
@@ -277,9 +278,9 @@ export default function Condominios() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Cadastro de condomínios</p>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#4ade80", background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-                🧹 Limpeza
+              <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Cadastro de condomínios</p>
+              <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#4ade80", background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+                <Emoji>🧹 </Emoji>Limpeza
               </span>
             </div>
             <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 0" }}>
@@ -331,7 +332,7 @@ export default function Condominios() {
                     padding: "6px 12px",
                     borderRadius: 8,
                     border: servicos.includes(s) ? "none" : "1px solid rgba(255,255,255,0.08)",
-                    background: servicos.includes(s) ? "#FF3B3B" : "transparent",
+                    background: servicos.includes(s) ? STATUS.acao : "transparent",
                     color: servicos.includes(s) ? "#fff" : "#aaa",
                   }}
                 >
@@ -398,7 +399,7 @@ export default function Condominios() {
                 </p>
                 <div style={{ display: "flex", gap: 12 }}>
                   {condominioAtual?.qrCodeUrl && (
-                    <a href={condominioAtual.qrCodeUrl} download={`qrcode-${condominioAtual.nome}.png`} style={{ fontSize: 12, color: "#FF3B3B", textDecoration: "none" }}>
+                    <a href={condominioAtual.qrCodeUrl} download={`qrcode-${condominioAtual.nome}.png`} style={{ fontSize: 12, color: STATUS.acaoClaro, textDecoration: "none" }}>
                       Baixar
                     </a>
                   )}
@@ -559,14 +560,14 @@ export default function Condominios() {
                     fontSize: 13,
                     padding: "6px 8px 6px 8px",
                     borderRadius: 8,
-                    background: arrastando === i ? "rgba(255,59,59,0.10)" : "rgba(255,255,255,0.03)",
+                    background: arrastando === i ? STATUS.acaoSuave : "rgba(255,255,255,0.03)",
                     color: "#ddd",
                     cursor: "grab",
                     opacity: arrastando === i ? 0.5 : 1,
                     // Linha vermelha mostra onde o ambiente vai cair.
                     boxShadow:
                       alvoArraste === i && arrastando !== null && arrastando !== i
-                        ? `inset 0 ${arrastando < i ? -2 : 2}px 0 #FF3B3B`
+                        ? `inset 0 ${arrastando < i ? -2 : 2}px 0 ${STATUS.acao}`
                         : "none",
                   }}
                 >

@@ -97,7 +97,7 @@ export default function LerQrVisita() {
       <div style={{ flex: 1, padding: "2rem 1.5rem" }}>
         <div style={{ maxWidth: 480, margin: "0 auto" }}>
           <AvisoVisitaAndamento />
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             Registrar visita
           </p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>

@@ -66,7 +66,7 @@ export default function TrocarSenha() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2rem 1.5rem" }}>
         <div style={{ maxWidth: 420, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, margin: 0, color: CORES.texto, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, margin: 0, color: CORES.texto, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             Trocar senha
           </p>
           <p style={{ fontSize: 13, color: "#8a8a8a", margin: "2px 0 24px" }}>Defina uma nova senha para entrar no Uzellar.</p>

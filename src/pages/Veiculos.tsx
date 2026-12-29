@@ -106,7 +106,7 @@ export default function Veiculos() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Veículos</p>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Veículos</p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>Veículos que os supervisores escolhem ao abrir o mapa de ronda.</p>
 
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 mb-4">

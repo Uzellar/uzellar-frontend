@@ -4,6 +4,7 @@ import { CORES, FONTES } from "../theme";
 import CameraFoto from "../components/CameraFoto";
 import { apagarRascunho, gravarCampos, gravarFotos, lerCampos, lerFotos } from "../lib/rascunhoMapa";
 import { MapaRonda as Mapa, Veiculo, apiMapas, dataCurta, formatarKm, formatarPlaca, hora, reduzirFoto } from "../lib/mapaRonda";
+import Emoji from "../components/Emoji";
 
 // Mapa de ronda (11/2026) — supervisor do setor Privado.
 // Em 2 momentos: no início do turno abre o mapa (veículo, KM inicial,
@@ -321,7 +322,7 @@ function FormAbrir({ aoAbrir }: { aoAbrir: () => void }) {
                     onClick={() => setCameraAberta(true)}
                     className="rounded-lg bg-[#2563EB]/15 border border-[#3B82F6]/50 text-white text-xs font-semibold"
                   >
-                    📷 Câmera
+                    <Emoji>📷 </Emoji>Câmera
                   </button>
                   <label className="rounded-lg border border-dashed border-white/20 flex items-center justify-center text-white/60 text-xs cursor-pointer">
                     Galeria
@@ -503,7 +504,7 @@ export default function MapaRonda() {
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 560, margin: "0 auto" }} className="space-y-4">
           <div>
-            <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Mapa de ronda</p>
+            <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Mapa de ronda</p>
             <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 0" }}>
               {resumo ? `${resumo.nome} · ${dataCurta(resumo.hoje)}` : "Controle do veículo da ronda"}
             </p>

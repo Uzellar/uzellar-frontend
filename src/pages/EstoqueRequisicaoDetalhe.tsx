@@ -25,6 +25,7 @@ import {
   nomeUniforme,
   type RequisicaoDetalhe,
 } from "../lib/estoque";
+import Emoji from "../components/Emoji";
 
 // Detalhe de uma requisição. Master e Responsável pelo estoque separam,
 // registram a entrega (total ou parcial), marcam "aguardando reposição"
@@ -154,7 +155,7 @@ export default function EstoqueRequisicaoDetalhe() {
         {/* Pronta para retirar (11/2026) */}
         {aberta && r.prontaEm && (
           <div style={{ ...estiloCartao, border: "1px solid rgba(34,197,94,0.4)", background: "rgba(34,197,94,0.08)" }}>
-            <p style={{ fontSize: 14, fontWeight: 700, color: "#22c55e", margin: 0 }}>📦 Pronta para retirar no estoque</p>
+            <p style={{ fontSize: 14, fontWeight: 700, color: "#22c55e", margin: 0 }}><Emoji>📦 </Emoji>Pronta para retirar no estoque</p>
             <p style={{ fontSize: 12, color: "#ccc", margin: "4px 0 0" }}>Separada em {formatarDataHora(r.prontaEm)}.{equipe ? " Na retirada, registre a entrega abaixo com o nome de quem retirou." : ""}</p>
           </div>
         )}
@@ -245,7 +246,7 @@ export default function EstoqueRequisicaoDetalhe() {
                   disabled={ocupado}
                   style={{ ...estiloBotaoPequeno, color: "#22c55e", borderColor: "rgba(34,197,94,0.4)" }}
                 >
-                  📦 Separada — pronta para retirar
+                  <Emoji>📦 </Emoji>Separada — pronta para retirar
                 </button>
               )}
               {equipe && ["PENDENTE", "EM_SEPARACAO", "PARCIALMENTE_ATENDIDA"].includes(r.status) && (

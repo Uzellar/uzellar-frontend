@@ -84,9 +84,9 @@ function Item({ rotulo, cat, aplica = true }: { rotulo: string; cat: Categoria; 
   const texto = !aplica ? "Não se aplica" : n > 0 ? `${n} em aberto` : cat.total > 0 ? "Regularizado" : "✓ Em dia";
   const c = corDoTom(tom);
   return (
-    <div style={{ flex: 1, minWidth: 0, background: c.suave, borderRadius: 10, padding: "8px 10px" }}>
-      <p style={{ margin: 0, fontSize: 11, color: "#a1a1aa" }}>{rotulo}</p>
-      <p style={{ margin: "2px 0 0", fontSize: 13, fontWeight: 800, color: c.texto, overflowWrap: "anywhere" }}>{texto}</p>
+    <div style={{ flex: 1, minWidth: 0, background: c.suave, borderRadius: 10, padding: "8px 8px" }}>
+      <p style={{ margin: 0, fontSize: 11.5, color: "#a1a1aa" }}>{rotulo}</p>
+      <p style={{ margin: "2px 0 0", fontSize: 12.5, fontWeight: 700, letterSpacing: "-0.01em", color: c.texto }}>{texto}</p>
     </div>
   );
 }
@@ -122,7 +122,7 @@ function CartaoSup({ s, onVer, onConfigurar }: { s: CartaoSupervisor; onVer: () 
           )}
           <div style={{ display: "flex", gap: 8 }}>
             {s.total > 0 && (
-              <button type="button" onClick={onVer} style={{ ...estiloBotaoAcao, height: 34, padding: "0 14px", borderRadius: 10, fontSize: 13 }}>
+              <button type="button" onClick={onVer} style={{ ...estiloBotaoAcao, background: STATUS.acaoSuave, color: STATUS.acaoClaro, height: 34, padding: "0 14px", borderRadius: 10, fontSize: 13 }}>
                 Ver pendências
               </button>
             )}
@@ -171,7 +171,7 @@ function LinhaPendencia({ p, onAbrir }: { p: Pendencia; onAbrir: () => void }) {
   );
 }
 
-function Janela({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: ReactNode }) {
+export function Janela({ titulo, onFechar, children }: { titulo: string; onFechar: () => void; children: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onFechar();
     window.addEventListener("keydown", esc);
@@ -197,7 +197,7 @@ function Janela({ titulo, onFechar, children }: { titulo: string; onFechar: () =
   );
 }
 
-function Detalhe({ id, onSalvo }: { id: string; onSalvo: () => void }) {
+export function Detalhe({ id, onSalvo }: { id: string; onSalvo: () => void }) {
   const [p, setP] = useState<Pendencia | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusPendencia>("CONVERSADO");
@@ -465,13 +465,24 @@ function Configuracao({ onSalvo }: { onSalvo: () => void }) {
   );
 }
 
+// Vindo do painel inicial (12/2026): ?de=&ate=&supervisor=&tipo= já abre
+// com o mesmo período e os mesmos filtros do número que a pessoa tocou.
+function filtrosDoEndereco() {
+  const q = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  const data = (n: string) => (/^\d{4}-\d{2}-\d{2}$/.test(q.get(n) ?? "") ? q.get(n)! : null);
+  const tipo = q.get("tipo") ?? "";
+  return { de: data("de"), ate: data("ate"), supervisor: q.get("supervisor") ?? "", tipo: ["VISITA_META", "CONFIRMACAO_POSTO", "MAPA"].includes(tipo) ? tipo : "" };
+}
+
 export default function PendenciasSupervisores() {
-  const [periodo, setPeriodo] = useState<Periodo>("semana");
-  const [deP, setDeP] = useState(somarDiasBr(hojeBr(), -6));
-  const [ateP, setAteP] = useState(hojeBr());
-  const [supervisorId, setSupervisorId] = useState("");
+  const [inicial] = useState(filtrosDoEndereco);
+  const [periodo, setPeriodo] = useState<Periodo>(inicial.de && inicial.ate ? "personalizado" : "semana");
+  const [deP, setDeP] = useState(inicial.de ?? somarDiasBr(hojeBr(), -6));
+  const [ateP, setAteP] = useState(inicial.ate ?? hojeBr());
+  const [supervisorId, setSupervisorId] = useState(inicial.supervisor);
   const [condominioId, setCondominioId] = useState("");
-  const [tipo, setTipo] = useState("");
+  const [tipo, setTipo] = useState(inicial.tipo);
+  const [maisFiltros, setMaisFiltros] = useState(false);
   const [status, setStatus] = useState("ABERTAS");
   const [painel, setPainel] = useState<Painel | null>(null);
   const [pendencias, setPendencias] = useState<Pendencia[] | null>(null);
@@ -528,6 +539,7 @@ export default function PendenciasSupervisores() {
 
   const ind = painel?.indicadores;
   const supervisorNome = painel?.supervisores.find((s) => s.id === supervisorId)?.nome;
+  const filtrosAtivos = [supervisorId, condominioId, tipo, status !== "ABERTAS" ? "s" : ""].filter(Boolean).length;
   const temFiltro = !!(supervisorId || condominioId || tipo || status !== "ABERTAS");
 
   return (
@@ -537,7 +549,7 @@ export default function PendenciasSupervisores() {
         <div style={{ maxWidth: 1080, margin: "0 auto", display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
             <div>
-              <p style={{ fontSize: 24, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Pendências dos supervisores</p>
+              <p className="uz-titulo" style={{ fontSize: 24, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Pendências dos supervisores</p>
               <p style={{ fontSize: 13, color: "#a1a1aa", margin: "4px 0 0" }}>
                 Metas de visita, confirmação de posto e mapa de ronda. Cada dia é avaliado às 7h do dia seguinte
                 {painel ? ` — avaliado até ${dataBr(painel.avaliadoAte)}` : ""}.
@@ -577,10 +589,15 @@ export default function PendenciasSupervisores() {
                   {t}
                 </button>
               ))}
-              <span style={{ fontSize: 13, color: "#a1a1aa", alignSelf: "center", marginLeft: 4 }}>
+              <span style={{ fontSize: 13, color: "#a1a1aa", alignSelf: "center", margin: "0 auto 0 4px" }}>
                 {dataBr(de)} a {dataBr(ate)}
               </span>
+              <button type="button" onClick={() => setMaisFiltros((v) => !v)} aria-expanded={maisFiltros} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 999, border: "none", background: "transparent", color: STATUS.acaoClaro, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                <Icone nome="ajustes" tamanho={15} />
+                {maisFiltros ? "Recolher filtros" : `Filtros${filtrosAtivos ? ` (${filtrosAtivos})` : ""}`}
+              </button>
             </div>
+            {(maisFiltros || periodo === "personalizado") && (
             <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
               {periodo === "personalizado" && (
                 <>
@@ -588,6 +605,8 @@ export default function PendenciasSupervisores() {
                   <input type="date" aria-label="Até" value={ateP} min={deP} onChange={(e) => setAteP(e.target.value)} style={campo} />
                 </>
               )}
+              {maisFiltros && (
+                <>
               <select aria-label="Supervisor" value={supervisorId} onChange={(e) => setSupervisorId(e.target.value)} style={campo}>
                 <option value="">Todos os supervisores</option>
                 {painel?.supervisores
@@ -621,7 +640,10 @@ export default function PendenciasSupervisores() {
                 <option value="REGULARIZADA">Regularizadas</option>
                 <option value="">Todas</option>
               </select>
+                </>
+              )}
             </div>
+            )}
           </div>
 
           {erro && <p style={{ margin: 0, color: STATUS.atencaoTexto, fontSize: 14 }}>{erro}</p>}
@@ -629,19 +651,23 @@ export default function PendenciasSupervisores() {
 
           {ind && (
             <>
-              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(min(46%, 200px), 1fr))", opacity: carregando ? 0.6 : 1 }}>
-                <Indicador rotulo="Supervisores" valor={ind.totalSupervisores} tom="neutro" />
-                <Indicador rotulo="Cumpriram tudo" valor={ind.cumpriram} tom="concluido" />
-                <Indicador rotulo="Com pendências" valor={ind.comPendencias} tom="atencao" />
+              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(46%, 200px), 1fr))", opacity: carregando ? 0.6 : 1 }}>
+                <Indicador rotulo="Ainda não regularizadas" valor={ind.naoRegularizadas} tom="pendente" onClick={() => filtrarLista({ tipo: "", status: "ABERTAS" })} />
+                <Indicador rotulo="Metas de visita não atingidas" valor={ind.metasNaoAtingidas} tom="atencao" onClick={() => filtrarLista({ tipo: "VISITA_META", status: "" })} />
                 <Indicador rotulo="Confirmações não realizadas" valor={ind.confirmacoesNaoRealizadas} tom="atencao" onClick={() => filtrarLista({ tipo: "CONFIRMACAO_POSTO", status: "" })} />
                 <Indicador rotulo="Mapas de ronda pendentes" valor={ind.mapasPendentes} tom="atencao" onClick={() => filtrarLista({ tipo: "MAPA", status: "" })} />
-                <Indicador rotulo="Metas de visita não atingidas" valor={ind.metasNaoAtingidas} tom="atencao" onClick={() => filtrarLista({ tipo: "VISITA_META", status: "" })} />
-                <Indicador rotulo="Pendências tratadas" valor={ind.tratadas} tom="pendente" onClick={() => filtrarLista({ tipo: "", status: "TRATADAS" })} />
-                <Indicador rotulo="Ainda não regularizadas" valor={ind.naoRegularizadas} tom="pendente" onClick={() => filtrarLista({ tipo: "", status: "ABERTAS" })} />
               </div>
 
               <div>
-                <p style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 800, color: CORES.texto }}>Supervisores</p>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap", margin: "0 0 10px" }}>
+                  <p style={{ margin: 0, fontSize: 16, fontWeight: 800, color: CORES.texto }}>Supervisores</p>
+                  <p style={{ margin: 0, fontSize: 13, color: "#a1a1aa" }}>
+                    {ind.totalSupervisores} no total · {ind.cumpriram} {ind.cumpriram === 1 ? "cumpriu" : "cumpriram"} tudo · {ind.comPendencias} com pendência ·{" "}
+                    <button type="button" onClick={() => filtrarLista({ tipo: "", status: "TRATADAS" })} style={{ padding: 0, border: "none", background: "transparent", color: STATUS.acaoClaro, font: "inherit", cursor: "pointer" }}>
+                      {ind.tratadas} {ind.tratadas === 1 ? "tratada" : "tratadas"}
+                    </button>
+                  </p>
+                </div>
                 {painel.supervisores.length === 0 ? (
                   <p style={{ margin: 0, fontSize: 14, color: "#a1a1aa" }}>Nenhum supervisor do setor Privado{condominioId ? " com esse condomínio liberado" : ""}.</p>
                 ) : (

@@ -3,6 +3,7 @@ import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
+import Emoji from "../components/Emoji";
 
 // Tela enxuta, só com o relatório de visitas operacionais — separada
 // de propósito da tela "Visita Operacional" (que tem QR Code e
@@ -83,11 +84,11 @@ export default function RelatorioVisitas() {
       <div style={{ flex: 1, padding: "2rem 1.5rem" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+            <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
               Relatório de Visitas
             </p>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#60a5fa", background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-              👷 Supervisão
+            <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#60a5fa", background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+              <Emoji>👷 </Emoji>Supervisão
             </span>
           </div>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 20px" }}>

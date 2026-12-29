@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { API_URL, authHeaders } from "../lib/api";
+import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
 
 type Status = "ABERTA" | "RECEBIDA" | "EM_ANDAMENTO" | "CONCLUIDA" | "CANCELADA";
@@ -22,6 +22,10 @@ const STATUS_COR: Record<Status, string> = {
   CONCLUIDA: "#2c9e4a",
   CANCELADA: "#666666",
 };
+
+// Cores do padrão visual para o Administrador Master (12/2026).
+const STATUS_COR_MASTER: Record<Status, string> = { ABERTA: "#B45309", RECEBIDA: "#2563EB", EM_ANDAMENTO: "#2563EB", CONCLUIDA: "#15803D", CANCELADA: "#52525B" };
+const corStatus = (s: Status) => (ehAdminMaster() ? STATUS_COR_MASTER[s] : STATUS_COR[s]);
 
 const TIPO_LABEL: Record<Tipo, string> = {
   LIMPEZA: "Limpeza",
@@ -138,7 +142,7 @@ export default function Solicitacoes() {
 
       <div style={{ flex: 1, padding: "2.5rem 1.5rem" }}>
         <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <p style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: "0 0 4px", fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>
+          <p className="uz-titulo" style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: "0 0 4px", fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>
             Solicita Rápido
           </p>
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 24px", fontFamily: FONTES.corpo }}>
@@ -213,7 +217,7 @@ export default function Solicitacoes() {
                     >
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.05em", color: "#fff", background: STATUS_COR[s.status], padding: "3px 8px", borderRadius: 6 }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.05em", color: "#fff", background: corStatus(s.status), padding: "3px 8px", borderRadius: 6 }}>
                             {STATUS_LABEL[s.status]}
                           </span>
                           <span style={{ fontSize: 12, color: CORES.textoMuted }}>{s.protocolo}</span>
@@ -244,7 +248,7 @@ export default function Solicitacoes() {
                               href={`https://wa.me/${s.moradorTelefone.replace(/\D/g, "")}`}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ color: CORES.vermelho }}
+                              style={{ color: ehAdminMaster() ? STATUS.acaoClaro : CORES.vermelho }}
                             >
                               {s.moradorTelefone}
                             </a>
@@ -279,7 +283,7 @@ export default function Solicitacoes() {
                                   padding: "6px 10px",
                                   borderRadius: 6,
                                   border: st === s.status ? "none" : "1px solid rgba(255,255,255,0.1)",
-                                  background: st === s.status ? STATUS_COR[st] : "transparent",
+                                  background: st === s.status ? corStatus(st) : "transparent",
                                   color: st === s.status ? "#fff" : "#aaa",
                                   cursor: st === s.status ? "default" : "pointer",
                                 }}

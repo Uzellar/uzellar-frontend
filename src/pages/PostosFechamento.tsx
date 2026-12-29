@@ -5,6 +5,7 @@ import { CORES, FONTES, STATUS } from "../theme";
 import { authHeaders } from "../lib/api";
 import { mensagemErro } from "../lib/mapaRonda";
 import { BASE_POSTOS, apiPostos, dataBr, hojeBrasilia, moeda } from "../lib/postos";
+import { limpo } from "../components/Emoji";
 
 // Fechamento de FT e diárias de freelancer (11/2026) — só Admin Master.
 // Sai das coberturas registradas na Confirmação de posto. Período padrão:
@@ -232,10 +233,10 @@ export default function PostosFechamento() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "1.5rem 1rem 4rem", minWidth: 0 }}>
         <div style={{ maxWidth: 1000, margin: "0 auto" }} className="uz-estoque">
-          <Link to="/confirmacao-posto" className="text-xs text-white/60">
+          <Link to="/confirmacao-posto" className="uz-voltar text-xs text-white/60">
             ← Confirmação de posto
           </Link>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: "6px 0 0", fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: "6px 0 0", fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             Fechamento de FT
           </p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
@@ -264,7 +265,7 @@ export default function PostosFechamento() {
               className="h-10 px-4 rounded-full text-white text-sm font-semibold disabled:opacity-40 ml-auto"
               style={{ background: STATUS.acao }}
             >
-              {baixando ? "Gerando..." : "⬇ Baixar Excel"}
+              {baixando ? "Gerando..." : limpo("⬇ Baixar Excel")}
             </button>
           </div>
 

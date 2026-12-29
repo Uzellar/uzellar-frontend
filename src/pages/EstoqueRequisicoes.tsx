@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import EstoquePagina from "../components/EstoquePagina";
 import AvisosCelular from "../components/AvisosCelular";
-import { perfilEstaEm } from "../lib/api";
+import { ehAdminMaster, perfilEstaEm } from "../lib/api";
 import {
   COR_ETAPA,
   ETAPA_LABEL,
@@ -22,6 +22,8 @@ import {
   type Requisicao,
   type Setor,
 } from "../lib/estoque";
+import Emoji, { limpo } from "../components/Emoji";
+import { destaque } from "../lib/destaque";
 
 // Quadro de requisições de uniforme (11/2026).
 // Colunas: Novas → Em separação → Aguardando reposição → Prontas para
@@ -114,8 +116,8 @@ export default function EstoqueRequisicoes() {
     padding: "6px 12px",
     borderRadius: 999,
     cursor: "pointer",
-    border: ativo ? "1px solid #FF3B3B" : "1px solid rgba(255,255,255,0.08)",
-    background: ativo ? "rgba(255,59,59,0.12)" : "transparent",
+    border: ativo ? `1px solid ${destaque().forte}` : "1px solid rgba(255,255,255,0.08)",
+    background: ativo ? (ehAdminMaster() ? destaque().suave : "rgba(255,59,59,0.12)") : "transparent",
     color: ativo ? "#fff" : "#aaa",
     fontWeight: ativo ? 600 : 500,
   });
@@ -169,7 +171,7 @@ export default function EstoqueRequisicoes() {
         <input
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          placeholder="🔍 Nº, contrato, colaborador..."
+          placeholder={limpo("🔍 Nº, contrato, colaborador...")}
           style={{ ...estiloCampo, width: 220, height: 32, fontSize: 12 }}
         />
         <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
@@ -255,7 +257,7 @@ function CartaoRequisicao({ r, equipe }: { r: Requisicao; equipe: boolean }) {
         </span>
       </div>
       <p style={{ fontSize: 12, margin: "4px 0 0", overflowWrap: "anywhere" }}>{r.contrato.nome}</p>
-      {r.colaboradorNome && <p style={{ fontSize: 11, color: "#aaa", margin: "2px 0 0" }}>👤 {r.colaboradorNome}</p>}
+      {r.colaboradorNome && <p style={{ fontSize: 11, color: "#aaa", margin: "2px 0 0" }}><Emoji>👤 </Emoji>{r.colaboradorNome}</p>}
       <p style={{ fontSize: 11, color: "#8a8a8a", margin: "2px 0 0" }}>
         {pecas} peça{pecas === 1 ? "" : "s"}
         {r.totalEntregue > 0 && r.status !== "CONCLUIDA" ? ` · entregue ${r.totalEntregue}/${r.totalSolicitado}` : ""}
