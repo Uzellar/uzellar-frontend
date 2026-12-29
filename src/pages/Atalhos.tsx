@@ -17,7 +17,7 @@ import { ehSupervisorPublico, perfilEstaEm } from "../lib/api";
 // A personalização dos atalhos continua guardada neste aparelho, na
 // mesma chave de antes (quem já tinha personalizado não perde nada).
 
-interface Atalho {
+export interface Atalho {
   rota: string;
   rotulo: string;
   grupo: string;
@@ -25,7 +25,7 @@ interface Atalho {
 
 const chave = () => `uzellar_atalhos_${usuarioAtual()}`;
 
-function lerEscolha(): string[] | null {
+export function lerEscolha(): string[] | null {
   try {
     const v = JSON.parse(localStorage.getItem(chave()) ?? "null");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : null;
@@ -34,7 +34,7 @@ function lerEscolha(): string[] | null {
   }
 }
 
-function salvarEscolha(rotas: string[] | null) {
+export function salvarEscolha(rotas: string[] | null) {
   try {
     if (rotas) localStorage.setItem(chave(), JSON.stringify(rotas));
     else localStorage.removeItem(chave());
@@ -45,7 +45,7 @@ function salvarEscolha(rotas: string[] | null) {
 
 // Atalhos padrão (antes de personalizar): as tarefas do dia a dia
 // primeiro; só entram as telas que a pessoa já acessa.
-const PRIORIDADE_ATALHOS = [
+export const PRIORIDADE_ATALHOS = [
   "/confirmacao-posto",
   "/registrar-visita",
   "/solicitacoes",
@@ -62,21 +62,21 @@ const PRIORIDADE_ATALHOS = [
   "/condominios",
   "/material-apoio",
 ];
-const MAX_ATALHOS_PADRAO = 8;
+export const MAX_ATALHOS_PADRAO = 8;
 
-function saudacao(): string {
+export function saudacao(): string {
   const hora = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()));
   if (hora >= 5 && hora < 12) return "Bom dia";
   if (hora >= 12 && hora < 18) return "Boa tarde";
   return "Boa noite";
 }
 
-function dataDeHoje(): string {
+export function dataDeHoje(): string {
   const t = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-function primeiroNome(): string {
+export function primeiroNome(): string {
   try {
     return (localStorage.getItem("uzellar_nome") ?? "").trim().split(/\s+/)[0] ?? "";
   } catch {
@@ -141,7 +141,7 @@ function CartaoGuia({ rota, rotulo }: { rota: string; rotulo: string }) {
   );
 }
 
-function Personalizar({ disponiveis, escolha, aoFechar, aoSalvar }: { disponiveis: Atalho[]; escolha: string[]; aoFechar: () => void; aoSalvar: (r: string[] | null) => void }) {
+export function Personalizar({ disponiveis, escolha, aoFechar, aoSalvar }: { disponiveis: Atalho[]; escolha: string[]; aoFechar: () => void; aoSalvar: (r: string[] | null) => void }) {
   // Ordem: escolhidos primeiro (na ordem salva), depois os demais.
   const [ordem, setOrdem] = useState<string[]>(() => [...escolha, ...disponiveis.map((d) => d.rota).filter((r) => !escolha.includes(r))]);
   const [marcados, setMarcados] = useState<string[]>(escolha);

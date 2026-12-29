@@ -21,6 +21,8 @@ import {
   type ResumoAvaliacoes,
   type StatusQuestao,
 } from "../lib/escola";
+import Emoji, { limpo } from "../components/Emoji";
+import { destaque } from "../lib/destaque";
 
 // ESCOLA ULRIK / ZELLARHUB (12/2026) — painel interno.
 // Avaliações: Master e Supervisor (condomínios liberados) — ver resultado,
@@ -70,7 +72,7 @@ function Chip({ ativo, onClick, children }: { ativo: boolean; onClick: () => voi
         padding: "7px 12px",
         borderRadius: 999,
         border: ativo ? "1px solid transparent" : `1px solid ${CORES.borda}`,
-        background: ativo ? CORES.vermelho : "transparent",
+        background: ativo ? destaque().forte : "transparent",
         color: ativo ? "#fff" : CORES.textoSecundario,
         cursor: "pointer",
         fontWeight: 600,
@@ -243,7 +245,7 @@ function Avaliacoes({ condominios, idInicial }: { condominios: CondominioEscola[
           <span style={rotulo}>Até</span>
           <input type="date" style={campo} value={ate} min={de} onChange={(e) => setAte(e.target.value)} />
         </div>
-        <input style={{ ...campo, flex: "1 1 200px" }} placeholder="🔍 Buscar colaborador" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <input style={{ ...campo, flex: "1 1 200px" }} placeholder={limpo("🔍 Buscar colaborador")} value={busca} onChange={(e) => setBusca(e.target.value)} />
       </div>
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6, marginBottom: 12 }}>
         <Chip ativo={resultado === "TODAS"} onClick={() => setResultado("TODAS")}>Todas</Chip>
@@ -490,7 +492,7 @@ function Questoes({ condominios, gerais, aoMudar }: { condominios: CondominioEsc
             Marcar todos os rascunhos ({rascunhosVisiveis.length})
           </label>
           <button type="button" disabled={!marcadas.length || ocupado} onClick={() => mudarStatus(marcadas, "APROVADA")} style={{ ...estiloBotaoAcao, height: 36, padding: "0 14px", fontSize: 12, opacity: marcadas.length ? 1 : 0.5, background: "#16a34a", boxShadow: "none" }}>
-            ✅ Aprovar marcadas ({marcadas.length})
+            <Emoji>✅ </Emoji>Aprovar marcadas ({marcadas.length})
           </button>
         </div>
       )}
@@ -521,19 +523,19 @@ function Questoes({ condominios, gerais, aoMudar }: { condominios: CondominioEsc
                 {j === q.correta ? " ✔" : ""}
               </p>
             ))}
-            {q.fonte && <p style={{ margin: "6px 0 0", fontSize: 12, color: CORES.textoMuted }}>📖 {q.fonte}</p>}
+            {q.fonte && <p style={{ margin: "6px 0 0", fontSize: 12, color: CORES.textoMuted }}><Emoji>📖 </Emoji>{q.fonte}</p>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
               {q.status !== "APROVADA" && (
                 <button type="button" disabled={ocupado} onClick={() => mudarStatus([q.id], "APROVADA")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12, color: "#22c55e" }}>
-                  ✅ Aprovar
+                  <Emoji>✅ </Emoji>Aprovar
                 </button>
               )}
               <button type="button" onClick={() => setEditando({ id: q.id, condominioId: q.condominioId ?? "", area: q.area, enunciado: q.enunciado, alternativas: [...q.alternativas], correta: q.correta, fonte: q.fonte ?? "" })} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
-                ✏️ Editar
+                <Emoji>✏️ </Emoji>Editar
               </button>
               {q.status !== "ARQUIVADA" ? (
                 <button type="button" disabled={ocupado} onClick={() => mudarStatus([q.id], "ARQUIVADA")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
-                  🗄 Arquivar
+                  <Emoji>🗄 </Emoji>Arquivar
                 </button>
               ) : (
                 <button type="button" disabled={ocupado} onClick={() => mudarStatus([q.id], "RASCUNHO")} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
@@ -597,7 +599,7 @@ function QrCodes({ condominios, gerais }: { condominios: CondominioEscola[]; ger
       <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 10px" }}>
         Um QR Code por condomínio. O colaborador lê com a câmera do celular, escolhe o nome na lista do posto e faz a prova — sem login.
       </p>
-      <input style={{ ...campo, width: "100%", maxWidth: 360, marginBottom: 10 }} placeholder="🔍 Buscar condomínio" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <input style={{ ...campo, width: "100%", maxWidth: 360, marginBottom: 10 }} placeholder={limpo("🔍 Buscar condomínio")} value={busca} onChange={(e) => setBusca(e.target.value)} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 10 }}>
         {lista.map((c) => {
           const pronto = c.questoesAprovadas + gerais >= 5;
@@ -609,7 +611,7 @@ function QrCodes({ condominios, gerais }: { condominios: CondominioEscola[]; ger
                 {!pronto && " · ainda sem prova suficiente"}
               </p>
               <button type="button" disabled={carregando === c.id} onClick={() => abrir(c)} style={{ ...estiloBotaoSecundario, height: 34, padding: "0 12px", fontSize: 12 }}>
-                {carregando === c.id ? "Gerando..." : "🔳 Ver QR Code"}
+                {carregando === c.id ? "Gerando..." : limpo("🔳 Ver QR Code")}
               </button>
             </div>
           );
@@ -620,10 +622,10 @@ function QrCodes({ condominios, gerais }: { condominios: CondominioEscola[]; ger
           <img src={aberto.imagem} alt="QR Code da Escola Ulrik" style={{ width: "100%", borderRadius: 12 }} />
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             <a href={aberto.imagem} download={`Escola Ulrik - ${aberto.nome}.png`} style={{ ...estiloBotaoAcao, height: 40, padding: "0 16px", fontSize: 13, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-              ⬇ Baixar PNG
+              <Emoji>⬇ </Emoji>Baixar PNG
             </a>
             <button type="button" onClick={imprimir} style={{ ...estiloBotaoSecundario, height: 40, padding: "0 16px", fontSize: 13 }}>
-              🖨 Imprimir
+              <Emoji>🖨 </Emoji>Imprimir
             </button>
             <a href={aberto.url} target="_blank" rel="noreferrer" style={{ ...estiloBotaoSecundario, height: 40, padding: "0 16px", fontSize: 13, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
               Abrir a prova
@@ -669,8 +671,8 @@ export default function EscolaUlrik() {
       <div style={{ flex: 1, padding: "2.5rem 1.5rem", minWidth: 0, color: CORES.texto, fontFamily: FONTES.corpo }}>
         <div style={{ maxWidth: 1060, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-            <p style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Escola Ulrik</p>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#a78bfa", background: "rgba(167,139,250,0.12)", border: "1px solid rgba(167,139,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>🎓 ZellarHub</span>
+            <p className="uz-titulo" style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Escola Ulrik</p>
+            <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#a78bfa", background: "rgba(167,139,250,0.12)", border: "1px solid rgba(167,139,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>🎓 ZellarHub</span>
           </div>
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 14px", fontFamily: FONTES.corpo }}>
             Provas dos colaboradores sobre o regimento de cada condomínio e as normas da Ulrik. Aprovado com nota 7 ou mais.
@@ -682,9 +684,9 @@ export default function EscolaUlrik() {
           ) : (
             <>
               <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 6, marginBottom: 16, alignItems: "center" }}>
-                <Chip ativo={aba === "avaliacoes"} onClick={() => setAba("avaliacoes")}>📝 Avaliações</Chip>
-                {acesso.master && <Chip ativo={aba === "questoes"} onClick={() => setAba("questoes")}>❓ Questões</Chip>}
-                {acesso.master && <Chip ativo={aba === "qrcodes"} onClick={() => setAba("qrcodes")}>🔳 QR Codes</Chip>}
+                <Chip ativo={aba === "avaliacoes"} onClick={() => setAba("avaliacoes")}><Emoji>📝 </Emoji>Avaliações</Chip>
+                {acesso.master && <Chip ativo={aba === "questoes"} onClick={() => setAba("questoes")}><Emoji>❓ </Emoji>Questões</Chip>}
+                {acesso.master && <Chip ativo={aba === "qrcodes"} onClick={() => setAba("qrcodes")}><Emoji>🔳 </Emoji>QR Codes</Chip>}
                 <span style={{ marginLeft: "auto" }}>
                   <AvisosCelular />
                 </span>

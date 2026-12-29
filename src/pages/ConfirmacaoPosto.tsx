@@ -27,6 +27,7 @@ import type { Aba, ApoioExtra, FtOpcao, LinhaColaborador, PostoResumo, ReservaOp
 import { ativarPush, estadoPush } from "../lib/anotacoes";
 import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import type { EstadoPush } from "../lib/anotacoes";
+import Emoji, { limpo } from "../components/Emoji";
 
 // Motivo da alteração (11/2026): ao mexer numa marcação já feita, a tela pede
 // o motivo antes; ele vai junto em toda gravação de /registros até a janela
@@ -136,7 +137,7 @@ function AvisoNotificacoes() {
 
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 mb-3">
-      <p className="text-sm font-bold text-white m-0">🔔 Avisos de posto sem confirmação</p>
+      <p className="text-sm font-bold text-white m-0"><Emoji>🔔 </Emoji>Avisos de posto sem confirmação</p>
       <p className="text-xs text-white/60 mt-1 mb-0">
         Ative as notificações neste aparelho para ser avisado quando um posto seu não for confirmado até 15 minutos depois do horário.
       </p>
@@ -715,7 +716,7 @@ function JanelaReservaDestino({ linha, data, onFechar, onSalvo }: { linha: Linha
             })}
           </div>
           {motivoVaga && <p className="text-[11px] text-white/45 mt-1 mb-0">A vaga fica registrada como “Posto vago” coberto pela Reserva.</p>}
-          {motivo === "DEMITIDO" && <p className="text-[11px] text-white/45 mt-1 mb-0">Marque antes a demissão no cartão da pessoa (🚫 Demitido); a vaga dela aparece aqui.</p>}
+          {motivo === "DEMITIDO" && <p className="text-[11px] text-white/45 mt-1 mb-0">Marque antes a demissão no cartão da pessoa (<Emoji>🚫 </Emoji>Demitido); a vaga dela aparece aqui.</p>}
           {motivo === "ATESTADO" && <p className="text-[11px] text-white/45 mt-1 mb-0">A pessoa fica como Falta, com a observação “Atestado”.</p>}
         </>
       )}
@@ -1382,7 +1383,7 @@ function JanelaCadastro({
           </button>
           {linha && (
             <button type="button" onClick={() => setRetirar(true)} className="w-full h-10 mt-2 text-xs text-white/50 underline">
-              🗑 Excluir do posto
+              <Emoji>🗑 </Emoji>Excluir do posto
             </button>
           )}
           {linha && (!ehReserva || (linha.remanejadoDe && !linha.remanejadoDe.reserva)) && (
@@ -1561,7 +1562,7 @@ function JanelaRemanejar({
             {postos === null && <p className="text-xs text-white/50 p-3 m-0">Carregando...</p>}
             {filtrados.map((p) => (
               <button key={p.id} type="button" onClick={() => setDestino(p)} className="w-full text-left px-3 py-2 border-b border-white/5 text-sm text-white">
-                {p.reserva ? "🔁 " : ""}
+                {p.reserva && <Emoji>🔁 </Emoji>}
                 {p.nome}
                 {p.reserva ? <span className="text-[10px] ml-2" style={{ color: "#93c5fd" }}>Reserva Técnica</span> : null}
               </button>
@@ -1863,7 +1864,7 @@ function JanelaExclusoes({ onFechar, onMudou }: { onFechar: () => void; onMudou:
                   className="h-10 rounded-lg text-xs font-bold"
                   style={{ background: CORES_STATUS.verde.fundo, border: `1px solid ${CORES_STATUS.verde.borda}`, color: CORES_STATUS.verde.texto }}
                 >
-                  {ocupado === p.id ? "..." : "✅ Autorizar exclusão"}
+                  {ocupado === p.id ? "..." : limpo("✅ Autorizar exclusão")}
                 </button>
                 <button
                   type="button"
@@ -1872,7 +1873,7 @@ function JanelaExclusoes({ onFechar, onMudou }: { onFechar: () => void; onMudou:
                   className="h-10 rounded-lg text-xs font-bold"
                   style={{ background: CORES_STATUS.vermelho.fundo, border: `1px solid ${CORES_STATUS.vermelho.borda}`, color: CORES_STATUS.vermelho.texto }}
                 >
-                  ❌ Recusar
+                  <Emoji>❌ </Emoji>Recusar
                 </button>
               </div>
             )}
@@ -2059,7 +2060,7 @@ function JanelaNovoIniciante({
         // Todos os postos, com a Reserva Técnica no topo (11/2026).
         apiPostos<{ id: string; nome: string }[]>("/reservas-postos")
           .catch(() => [] as { id: string; nome: string }[])
-          .then((res) => setPostos([...res.map((p) => ({ id: p.id, nome: `🔁 ${p.nome}` })), ...normais]));
+          .then((res) => setPostos([...res.map((p) => ({ id: p.id, nome: limpo(`🔁 ${p.nome}`) })), ...normais]));
       })
       .catch(() => setPostos([]));
   }, [data, postoInicial]);
@@ -2546,7 +2547,7 @@ function DesativarPosto({ posto, onFeito }: { posto: DiaResposta["posto"]; onFei
   if (!confirmar) {
     return (
       <button type="button" onClick={() => setConfirmar(true)} className="w-full mt-3 text-[12px] text-white/45 underline">
-        🚫 Desativar este posto
+        <Emoji>🚫 </Emoji>Desativar este posto
       </button>
     );
   }
@@ -3092,20 +3093,20 @@ export default function ConfirmacaoPosto() {
       <div style={{ flex: 1, padding: "1.5rem 1rem 4rem", minWidth: 0 }}>
         <div style={{ maxWidth: 760, margin: "0 auto" }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+            <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
               Confirmação de posto
             </p>
             <div className="flex flex-wrap gap-2">
-            <Link to="/confirmacao-posto/historico" className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs inline-flex items-center">
-              📋 Histórico
+            <Link to="/confirmacao-posto/historico" className="uz-voltar h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs inline-flex items-center">
+              <Emoji>📋 </Emoji>Histórico
             </Link>
             {ehAdminMaster() && (
               <Link
                 to="/confirmacao-posto/movimentacoes"
-                className="h-9 px-4 rounded-full border text-xs inline-flex items-center font-semibold"
+                className="uz-voltar h-9 px-4 rounded-full border text-xs inline-flex items-center font-semibold"
                 style={{ borderColor: "rgba(251,191,36,0.5)", color: "#fbbf24", background: "rgba(251,191,36,0.08)" }}
               >
-                🕓 Movimentações (Excel)
+                <Emoji>🕓 </Emoji>Movimentações (Excel)
               </Link>
             )}
             {ehAdminMaster() && (
@@ -3115,7 +3116,7 @@ export default function ConfirmacaoPosto() {
                 className="h-9 px-4 rounded-full border text-xs inline-flex items-center font-semibold"
                 style={{ borderColor: exclusoesPendentes ? "rgba(255,59,59,0.6)" : "rgba(255,255,255,0.15)", color: exclusoesPendentes ? "#ff6b6b" : "rgba(255,255,255,0.8)" }}
               >
-                🗑 Exclusões{exclusoesPendentes ? ` (${exclusoesPendentes})` : ""}
+                <Emoji>🗑 </Emoji>Exclusões{exclusoesPendentes ? ` (${exclusoesPendentes})` : ""}
               </button>
             )}
             {ehAdminMaster() && (
@@ -3124,8 +3125,19 @@ export default function ConfirmacaoPosto() {
                 onClick={() => setVerDesativados(true)}
                 className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs inline-flex items-center"
               >
-                🚫 Postos desativados
+                <Emoji>🚫 </Emoji>Postos desativados
               </button>
+            )}
+            {/* Master (12/2026): cadastros ao lado do título, não mais em botões largos no meio da lista. */}
+            {ehAdminMaster() && (
+              <>
+                <button type="button" onClick={() => setAcao({ tipo: "novoPosto" })} className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs inline-flex items-center">
+                  Novo posto
+                </button>
+                <button type="button" onClick={() => setAcao({ tipo: "novoIniciante", posto: null })} className="h-9 px-4 rounded-full text-xs inline-flex items-center font-semibold text-white" style={{ background: "#2563EB" }}>
+                  Cadastrar iniciante
+                </button>
+              </>
             )}
             </div>
           </div>
@@ -3197,20 +3209,17 @@ export default function ConfirmacaoPosto() {
 
           {(
             <>
-              <button
-                type="button"
-                onClick={() => setAcao({ tipo: "novoIniciante", posto: null })}
-                className="w-full h-11 rounded-xl mb-3 text-sm font-bold"
-                style={{ background: "rgba(251,191,36,0.10)", border: "1px solid rgba(251,191,36,0.45)", color: "#fbbf24" }}
-              >
-                ＋ Cadastrar iniciante
-              </button>
-              {ehAdminMaster() && (
-                <button type="button" onClick={() => setAcao({ tipo: "novoPosto" })} className="w-full h-11 rounded-xl mb-3 text-sm font-bold border border-white/20 text-white/80">
-                  ＋ Novo posto
+              {!ehAdminMaster() && (
+                <button
+                  type="button"
+                  onClick={() => setAcao({ tipo: "novoIniciante", posto: null })}
+                  className="w-full h-11 rounded-xl mb-3 text-sm font-bold"
+                  style={{ background: "rgba(251,191,36,0.10)", border: "1px solid rgba(251,191,36,0.45)", color: "#fbbf24" }}
+                >
+                  ＋ Cadastrar iniciante
                 </button>
               )}
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="🔎 Pesquisar condomínio / posto" className={`${estiloCampo} mb-3`} />
+              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={limpo("🔎 Pesquisar condomínio / posto")} className={`${estiloCampo} mb-3`} />
               {postos && postos.length > 0 && (
                 <p className="text-xs text-white/50 mt-0 mb-3">
                   {postos.length} postos · {totais.completos} completos · {totais.pendentes} a confirmar
@@ -3242,7 +3251,7 @@ export default function ConfirmacaoPosto() {
                         aria-expanded={aberto}
                         className="w-full text-left rounded-xl px-4 py-3 flex items-center justify-between gap-3"
                       >
-                      <span style={{ minWidth: 0 }}>
+                      <span className="uz-cresce" style={{ minWidth: 0 }}>
                         <span className="block text-sm text-white font-semibold break-words">{p.nome}</span>
                         <span className="block text-[11px] text-white/45 mt-0.5">
                           {p.total === 0 ? "Sem colaboradores — abra para incluir" : `${p.total} ${p.total === 1 ? "pessoa" : "pessoas"} · ${p.dePlantao} no plantão`}

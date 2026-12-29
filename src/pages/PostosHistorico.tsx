@@ -6,6 +6,7 @@ import SeletorCondominio from "../components/SeletorCondominio";
 import { ABAS, ROTULO_AREA, ROTULO_COBERTURA, ROTULO_MOTIVO_RESERVA, ROTULO_STATUS, apiPostos, corDoStatus, dataBr, dataHoraBr, hojeBrasilia, moeda, somarDias } from "../lib/postos";
 import type { ApoioExtra, PostoResumo } from "../lib/postos";
 import { ehAdminMaster } from "../lib/api";
+import Emoji from "../components/Emoji";
 
 // Histórico da confirmação de posto: marcações do dia (confirmado, falta,
 // recolhimento, folga, posto vago) e as trocas no posto (recolhimento,
@@ -209,10 +210,10 @@ export default function PostosHistorico() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "1.5rem 1rem 4rem", minWidth: 0 }}>
         <div style={{ maxWidth: 900, margin: "0 auto" }} className="uz-estoque">
-          <Link to="/confirmacao-posto" className="text-xs text-white/60">
+          <Link to="/confirmacao-posto" className="uz-voltar text-xs text-white/60">
             ← Confirmação de posto
           </Link>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: "6px 0 0", fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: "6px 0 0", fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             Histórico de postos
           </p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>Faltas, recolhimentos, iniciantes, coberturas e remanejamentos por período e posto.</p>
@@ -274,7 +275,7 @@ export default function PostosHistorico() {
           )}
 
           <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {[
                 { v: "marcacoes" as const, rot: `Marcações do dia${dados ? ` (${dados.registros.length})` : ""}` },
                 { v: "trocas" as const, rot: `Trocas no posto${dados ? ` (${dados.eventos.length})` : ""}` },
@@ -293,12 +294,12 @@ export default function PostosHistorico() {
             </div>
             {ver === "marcacoes" && !!dados?.registros.length && (
               <button type="button" onClick={() => baixarCsv(dados.registros)} className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs">
-                ⬇ Baixar planilha
+                <Emoji>⬇ </Emoji>Baixar planilha
               </button>
             )}
             {ver === "remanejamentos" && !!dados?.remanejamentos?.length && (
               <button type="button" onClick={() => baixarCsvRemanejamentos(dados.remanejamentos ?? [])} className="h-9 px-4 rounded-full border border-white/15 text-white/80 text-xs">
-                ⬇ Baixar planilha
+                <Emoji>⬇ </Emoji>Baixar planilha
               </button>
             )}
           </div>
@@ -330,7 +331,7 @@ export default function PostosHistorico() {
                         </div>
                         {x.cobrindoPostoNome && (
                           <p className="text-xs m-0 mt-1" style={{ color: "#93c5fd" }}>
-                            📍 Foi para {x.cobrindoPostoNome} — {ROTULO_MOTIVO_RESERVA[x.cobrindoMotivo ?? ""] ?? x.cobrindoMotivo}
+                            <Emoji>📍 </Emoji>Foi para {x.cobrindoPostoNome} — {ROTULO_MOTIVO_RESERVA[x.cobrindoMotivo ?? ""] ?? x.cobrindoMotivo}
                             {x.cobrindoNome ? (x.cobrindoMotivo === "APOIO" || x.cobrindoMotivo === "TREINAMENTO" || x.cobrindoMotivo === "VAGO" || x.cobrindoMotivo === "DEMITIDO" ? `: ${x.cobrindoNome}` : ` de ${x.cobrindoNome}`) : ""}
                           </p>
                         )}
@@ -366,7 +367,7 @@ export default function PostosHistorico() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-sm text-white font-semibold break-words" style={{ minWidth: 0 }}>
-                      🔀 {m.nome}
+                      <Emoji>🔀 </Emoji>{m.nome}
                       {m.matricula ? <span className="text-[11px] text-white/45 font-normal"> · Mat. {m.matricula}</span> : null}
                     </span>
                     <span className="text-[11px] text-white/60 shrink-0">a partir de {dataBr(m.inicio)}</span>

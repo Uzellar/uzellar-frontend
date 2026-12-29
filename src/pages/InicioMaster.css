@@ -1,0 +1,116 @@
+/* Painel inicial do Administrador Master (12/2026). */
+.uzi { font-family: "Inter", sans-serif; color: #fff; font-size: 14px; }
+.uzi p, .uzi h1, .uzi h2, .uzi h3, .uzi ul { margin: 0; padding: 0; }
+.uzi ul { list-style: none; }
+.uzi button { font-family: inherit; cursor: pointer; }
+.uzi a { text-decoration: none; color: inherit; }
+.uzi small { display: block; font-size: 12.5px; color: #A1A1AA; font-weight: 400; line-height: 1.35; }
+.uzi h1 { font-family: "Inter Tight", "Inter", sans-serif; }
+.uzi h2 { font-size: 16px; font-weight: 700; }
+.uzi-link { background: none; border: 0; padding: 0; color: #60A5FA !important; font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.uzi-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 20px; }
+.uzi-topo p { margin-top: 3px; color: #A1A1AA; font-size: 13.5px; }
+.uzi-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.uzi-periodo { display: flex; padding: 3px; border-radius: 10px; background: #151517; }
+.uzi-periodo button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #A1A1AA; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.uzi-periodo button[aria-pressed="true"] { background: #2A2A30; color: #fff; }
+.uzi-neutro { min-height: 40px; padding: 0 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: transparent; color: #fff; font-size: 13px; font-weight: 600; }
+.uzi-neutro:disabled { opacity: .6; }
+
+/* Indicadores: uma faixa só, dividida por linhas finas. */
+.uzi-indicadores { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #151517; border-radius: 14px; margin-bottom: 20px; overflow: hidden; }
+.uzi-indicadores > * { padding: 14px 18px 15px; min-height: 62px; border-left: 1px solid rgba(255,255,255,.07); }
+.uzi-indicadores > :first-child { border-left: 0; }
+.uzi-indicadores a:hover { background: #1B1B1E; }
+.uzi-indicadores span { display: block; font-size: 13px; color: #C4C4CC; }
+.uzi-indicadores strong { display: block; margin: 4px 0 2px; font: 700 24px/1.2 "Inter Tight", "Inter", sans-serif; color: var(--texto); font-variant-numeric: tabular-nums; }
+
+.uzi-bloco { background: #151517; border-radius: 14px; margin-bottom: 20px; min-width: 0; }
+.uzi-bloco-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+.uzi-aviso { padding: 4px 18px 18px !important; color: #A1A1AA; }
+.uzi-filtros { display: flex; gap: 4px; }
+.uzi-filtros button { min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: #A1A1AA; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.uzi-filtros button span { font-weight: 500; opacity: .8; }
+.uzi-filtros button[aria-pressed="true"] { background: rgba(59,130,246,.16); color: #fff; }
+
+.uzi-cabecalho, .uzi-linha { display: grid; grid-template-columns: minmax(150px, 1.5fr) repeat(4, minmax(0, 1fr)) 132px 16px; gap: 14px; align-items: center; padding: 0 18px; }
+.uzi-cabecalho { min-height: 34px; font-size: 12.5px; color: #8B8B93; border-bottom: 1px solid rgba(255,255,255,.07); }
+.uzi-sup + .uzi-sup { border-top: 1px solid rgba(255,255,255,.07); }
+.uzi-sup[data-aberta] { background: #18181B; }
+.uzi-sup:last-child { border-radius: 0 0 14px 14px; }
+.uzi-linha { width: 100%; min-height: 66px; padding-top: 10px; padding-bottom: 10px; border: 0; background: transparent; color: #fff; text-align: left; font-size: 14px; }
+.uzi-linha:hover { background: rgba(255,255,255,.025); }
+.uzi-nome { min-width: 0; }
+.uzi-nome strong { font-weight: 600; font-size: 14.5px; }
+.uzi-estado { min-width: 0; }
+.uzi-estado strong { font-weight: 600; color: var(--texto); font-variant-numeric: tabular-nums; }
+.uzi-rotulo { display: none; }
+.uzi-selo { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--suave); color: var(--texto); font-size: 12.5px; font-style: normal; font-weight: 600; white-space: nowrap; }
+
+.uzi-detalhes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; padding: 6px 18px 20px; }
+.uzi-detalhes h3 { font-size: 13px; font-weight: 600; color: #C4C4CC; margin-bottom: 8px; }
+.uzi-detalhes h3:not(:first-child) { margin-top: 16px; }
+.uzi-detalhes p { font-size: 13.5px; color: #A1A1AA; }
+.uzi-pendencia, .uzi-posto { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; margin-bottom: 6px; border: 0; border-radius: 10px; background: #202024; color: #fff; text-align: left; font-size: 13.5px; }
+.uzi-pendencia:hover, .uzi-posto:hover { background: #27272C; }
+.uzi-pendencia > span:first-child, .uzi-posto > span { flex: 1; min-width: 0; }
+.uzi-pendencia strong { font-weight: 600; }
+.uzi-posto { min-height: 40px; }
+.uzi-dias { display: flex; flex-wrap: wrap; gap: 6px; }
+.uzi-dias span { padding: 7px 11px; border-radius: 9px; background: #202024; font-size: 12.5px; color: #A1A1AA; }
+.uzi-dias strong { display: block; color: var(--texto); font-size: 13.5px; font-weight: 600; }
+
+.uzi-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.uzi-outra { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-top: 1px solid rgba(255,255,255,.07); }
+.uzi-outra:hover { background: rgba(255,255,255,.025); }
+.uzi-outra i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cor); }
+.uzi-outra > span:nth-child(2) { flex: 1; min-width: 0; }
+.uzi-outra strong { font-weight: 600; }
+.uzi-atalhos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 0 10px; }
+.uzi-atalhos a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 8px; border-radius: 9px; color: #E4E4E7; line-height: 1.25; }
+.uzi-atalhos a:hover { background: #202024; }
+.uzi-todas { margin: 8px 18px 16px; min-height: 28px; }
+
+@media (max-width: 1000px) {
+  .uzi-indicadores { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .uzi-indicadores > * { grid-column: span 2; border-left: 0; border-top: 1px solid rgba(255,255,255,.07); }
+  .uzi-indicadores > :nth-child(-n+3) { border-top: 0; }
+  .uzi-indicadores > :nth-child(n+4) { grid-column: span 3; }
+  .uzi-indicadores > :nth-child(2), .uzi-indicadores > :nth-child(3), .uzi-indicadores > :nth-child(5) { border-left: 1px solid rgba(255,255,255,.07); }
+  .uzi-cabecalho { display: none; }
+  .uzi-linha { grid-template-columns: repeat(4, minmax(0, 1fr)) 16px; gap: 10px 14px; }
+  .uzi-nome { grid-column: 1 / 4; }
+  .uzi-situacao { grid-column: 4 / 5; grid-row: 1; justify-self: end; }
+  .uzi-linha > svg { grid-column: 5; grid-row: 1; }
+  .uzi-linha { align-items: start; }
+  .uzi-linha > svg, .uzi-situacao { align-self: center; }
+  .uzi-rotulo { display: block; font-size: 12px; color: #8B8B93; margin-bottom: 1px; }
+}
+@media (max-width: 768px) {
+  .uzi-duas { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 560px) {
+  .uzi-acoes { width: 100%; }
+  .uzi-periodo { flex: 1; }
+  .uzi-periodo button { flex: 1; padding: 0 6px; min-height: 38px; }
+  .uzi-neutro { display: none; }
+  .uzi-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uzi-indicadores > *, .uzi-indicadores > :nth-child(n) { grid-column: auto; padding: 12px 14px; border-left: 0; border-top: 1px solid rgba(255,255,255,.07); }
+  .uzi-indicadores > :nth-child(1), .uzi-indicadores > :nth-child(2) { border-top: 0; }
+  .uzi-indicadores > :nth-child(even) { border-left: 1px solid rgba(255,255,255,.07); }
+  .uzi-indicadores > :nth-child(5) { grid-column: 1 / -1; }
+  .uzi-bloco-topo { padding: 14px; }
+  .uzi-filtros { width: 100%; }
+  .uzi-filtros button { flex: 1; min-height: 38px; padding: 0 4px; }
+  .uzi-linha { grid-template-columns: repeat(2, minmax(0, 1fr)) 16px; padding: 14px; }
+  .uzi-nome { grid-column: 1 / 2; }
+  .uzi-situacao { grid-column: 2 / 3; }
+  .uzi-linha > svg { grid-column: 3; }
+  .uzi-linha > :nth-child(2), .uzi-linha > :nth-child(4) { grid-column: 1; }
+  .uzi-linha > :nth-child(3), .uzi-linha > :nth-child(5) { grid-column: 2 / 4; }
+  .uzi-detalhes { grid-template-columns: minmax(0, 1fr); padding: 4px 14px 16px; gap: 16px; }
+  .uzi-atalhos a, .uzi-link { min-height: 44px; }
+  .uzi-pendencia .uzi-link { display: none; }
+  .uzi-outra { padding: 12px 14px; }
+}

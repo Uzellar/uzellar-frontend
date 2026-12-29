@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import NavAdmin from "./NavAdmin";
 import { CORES, FONTES } from "../theme";
 import { estiloRotulo } from "../lib/estoque";
+import Emoji from "./Emoji";
 
 // Moldura comum das telas do Estoque de uniformes (menu + título).
 export default function EstoquePagina({
@@ -25,11 +26,11 @@ export default function EstoquePagina({
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+                <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
                   {titulo}
                 </p>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b", background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-                  👕 Estoque
+                <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b", background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+                  <Emoji>👕 </Emoji>Estoque
                 </span>
               </div>
               {subtitulo && <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 0" }}>{subtitulo}</p>}

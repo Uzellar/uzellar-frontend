@@ -1,9 +1,11 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Legend } from "recharts";
-import { API_URL, authHeaders } from "../lib/api";
+import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
+import Icone from "./Icone";
 import { CORES, FONTES, estiloCartaoVidro } from "../theme";
 import SeletorCondominio from "./SeletorCondominio";
+import Emoji, { limpo } from "./Emoji";
 
 // Gestão de visitas (05/12/2026) — parte de cima do Dashboard de
 // Supervisão. Dados de GET /api/visitas/gestao.
@@ -122,14 +124,26 @@ function formatarMinutos(min?: number | null) {
   return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}min`;
 }
 
-function Painel({ titulo, children, extra }: { titulo: string; children: ReactNode; extra?: ReactNode }) {
+// Para o Administrador Master (12/2026) cada quadro abre e fecha: metas e
+// controle semanal começam abertos; tempos médios e gráficos, fechados.
+function Painel({ titulo, children, extra, fechado = false }: { titulo: string; children: ReactNode; extra?: ReactNode; fechado?: boolean }) {
+  const master = ehAdminMaster();
+  const [aberto, setAberto] = useState(!fechado);
+  const mostra = !master || aberto;
   return (
     <div style={{ ...estiloCartaoVidro, padding: "1.2rem" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "0 0 14px", flexWrap: "wrap" }}>
-        <p style={{ fontSize: 13, color: CORES.texto, fontWeight: 600, margin: 0, fontFamily: FONTES.corpo }}>{titulo}</p>
-        {extra}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: mostra ? "0 0 14px" : 0, flexWrap: "wrap" }}>
+        {master ? (
+          <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, padding: 0, border: "none", background: "transparent", color: CORES.texto, fontSize: 14, fontWeight: 600, fontFamily: FONTES.corpo, textAlign: "left", cursor: "pointer" }}>
+            <Icone nome="seta" tamanho={14} style={{ transform: aberto ? "rotate(90deg)" : "none" }} />
+            {titulo}
+          </button>
+        ) : (
+          <p style={{ fontSize: 13, color: CORES.texto, fontWeight: 600, margin: 0, fontFamily: FONTES.corpo }}>{titulo}</p>
+        )}
+        {mostra && extra}
       </div>
-      {children}
+      {mostra && children}
     </div>
   );
 }
@@ -321,9 +335,9 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
 
           <select value={turno} onChange={(e) => setTurno(e.target.value as "" | Turno)} style={campo}>
             <option value="">Todos os turnos</option>
-            <option value="DIURNO">☀️ Diurno</option>
-            <option value="NOTURNO">🌙 Noturno</option>
-            <option value="LIMPEZA">🧹 Limpeza</option>
+            <option value="DIURNO"><Emoji>☀️ </Emoji>Diurno</option>
+            <option value="NOTURNO"><Emoji>🌙 </Emoji>Noturno</option>
+            <option value="LIMPEZA"><Emoji>🧹 </Emoji>Limpeza</option>
           </select>
         </div>
         <div style={{ marginTop: 10 }}>
@@ -359,7 +373,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                 fontFamily: FONTES.corpo,
               }}
             >
-              <span style={{ fontSize: 18 }}>⚠️</span>
+              <Emoji icone="alerta" tamanho={18}>⚠️</Emoji>
               <span>
                 <strong style={{ color: CORES.vermelho }}>
                   {dados.semana.pendentes} condomínio{dados.semana.pendentes === 1 ? "" : "s"} com visita semanal pendente
@@ -382,7 +396,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
             {(["DIURNO", "NOTURNO", "LIMPEZA"] as Turno[]).map((t) => (
               <Indicador
                 key={t}
-                rotulo={`${t === "DIURNO" ? "☀️" : t === "NOTURNO" ? "🌙" : "🧹"} ${NOME_TURNO[t]}`}
+                rotulo={limpo(`${t === "DIURNO" ? "☀️" : t === "NOTURNO" ? "🌙" : "🧹"} ${NOME_TURNO[t]}`)}
                 valor={dados.resumo.porTurno[t]}
                 cor={COR_TURNO[t]}
                 nota={dados.resumo.turnoMaior === t ? "▲ maior volume" : dados.resumo.turnoMenor === t ? "▼ menor volume" : undefined}
@@ -399,7 +413,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
 
           {/* Condomínios visitados no dia escolhido */}
           <div style={{ marginBottom: 16 }}>
-            <Painel titulo={`✅ Condomínios visitados ${ehHoje ? "hoje" : "no dia"} — ${rotuloDiaRef} (${visitadosNoDia.length})`}>
+            <Painel titulo={limpo(`✅ Condomínios visitados ${ehHoje ? "hoje" : "no dia"} — ${rotuloDiaRef} (${visitadosNoDia.length})`)}>
               {visitadosNoDia.length === 0 ? (
                 <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>
                   Nenhuma visita concluída {ehHoje ? "hoje" : "neste dia"} nos condomínios listados.
@@ -431,7 +445,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
 
           {/* Controle semanal: falta visitar x já visitados */}
           <div style={{ marginBottom: 16 }}>
-            <Painel titulo={`📅 Controle semanal de condomínios — ${dados.semana.rotulo}${dados.semana.encerrada ? " (encerrada)" : " (semana vigente)"}`}>
+            <Painel titulo={limpo(`📅 Controle semanal de condomínios — ${dados.semana.rotulo}${dados.semana.encerrada ? " (encerrada)" : " (semana vigente)"}`)}>
               <div style={{ margin: "-4px 0 12px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: CORES.textoSecundario, fontFamily: FONTES.corpo, marginBottom: 6 }}>
                   <span>
@@ -447,7 +461,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
                 <div>
                   <p style={{ fontSize: 13, fontWeight: 700, color: CORES.vermelho, margin: "0 0 8px", fontFamily: FONTES.corpo }}>
-                    🔴 Falta visitar ({faltamVisitar.length})
+                    <Emoji>🔴 </Emoji>Falta visitar ({faltamVisitar.length})
                   </p>
                   {faltamVisitar.length === 0 ? (
                     <p style={{ fontSize: 12, color: VERDE, margin: 0 }}>Nenhum condomínio pendente nesta semana.</p>
@@ -460,7 +474,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                         >
                           <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: CORES.texto }}>{c.nome}</p>
                           <p style={{ margin: "2px 0 0", fontSize: 11, fontWeight: 700, color: CORES.vermelho }}>
-                            ⚠ Visita semanal pendente{dados.semana.encerrada ? " — semana encerrada sem visita" : ""}
+                            <Emoji>⚠ </Emoji>Visita semanal pendente{dados.semana.encerrada ? " — semana encerrada sem visita" : ""}
                           </p>
                         </div>
                       ))}
@@ -469,7 +483,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                 </div>
                 <div>
                   <p style={{ fontSize: 13, fontWeight: 700, color: VERDE, margin: "0 0 8px", fontFamily: FONTES.corpo }}>
-                    🟢 {individual ? "Visitados por mim" : supervisor ? "Visitados por este supervisor" : "Já visitados"} ({jaVisitados.length})
+                    <Emoji>🟢 </Emoji>{individual ? "Visitados por mim" : supervisor ? "Visitados por este supervisor" : "Já visitados"} ({jaVisitados.length})
                   </p>
                   {jaVisitados.length === 0 ? (
                     <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>
@@ -540,10 +554,10 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
                     <thead>
                       <tr style={{ color: CORES.textoMuted, textAlign: "left" }}>
                         <th style={{ padding: "6px 8px" }}>Supervisor</th>
-                        <th style={{ padding: "6px 8px" }}>☀️ Diurno (meta {dados.metas.DIURNO}/dia)</th>
-                        <th style={{ padding: "6px 8px" }}>🌙 Noturno (meta {dados.metas.NOTURNO}/dia)</th>
+                        <th style={{ padding: "6px 8px" }}><Emoji>☀️ </Emoji>Diurno (meta {dados.metas.DIURNO}/dia)</th>
+                        <th style={{ padding: "6px 8px" }}><Emoji>🌙 </Emoji>Noturno (meta {dados.metas.NOTURNO}/dia)</th>
                         <th style={{ padding: "6px 8px", textAlign: "center" }}>Total</th>
-                        {!individual && <th style={{ padding: "6px 8px", textAlign: "center" }}>⏱️ Tempo médio</th>}
+                        {!individual && <th style={{ padding: "6px 8px", textAlign: "center" }}><Emoji>⏱️ </Emoji>Tempo médio</th>}
                         <th style={{ padding: "6px 8px" }}>Situação</th>
                       </tr>
                     </thead>
@@ -621,7 +635,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
           {/* Tempo médio de cada supervisor em cada condomínio — só Administrador Master (Filipi e Eder) */}
           {!individual && (
             <div style={{ marginBottom: 16 }}>
-              <Painel titulo={individual ? "⏱️ Meu tempo médio em cada condomínio" : "⏱️ Tempo médio de cada supervisor no condomínio"}>
+              <Painel titulo={individual ? limpo("⏱️ Meu tempo médio em cada condomínio") : limpo("⏱️ Tempo médio de cada supervisor no condomínio")} fechado>
                 {dados.supervisores.length === 0 ? (
                   <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>Nenhuma visita concluída no período.</p>
                 ) : (
@@ -671,7 +685,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
           {/* Gráficos */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginBottom: 16 }}>
             {periodo !== "dia" && (
-              <Painel titulo="Visitas por dia">
+              <Painel titulo="Visitas por dia" fechado>
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={dados.porDia}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
@@ -694,7 +708,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
             )}
 
             {!individual && (
-              <Painel titulo="Comparativo entre supervisores">
+              <Painel titulo="Comparativo entre supervisores" fechado>
                 {comparativo.length === 0 ? (
                   <p style={{ fontSize: 12, color: CORES.textoMuted, margin: 0 }}>Nenhuma visita concluída no período.</p>
                 ) : (
@@ -715,7 +729,7 @@ export default function GestaoVisitas({ condominios }: { condominios: { id: stri
             )}
 
             {periodo === "mes" && (
-              <Painel titulo="Visitas por semana (segunda a domingo)">
+              <Painel titulo="Visitas por semana (segunda a domingo)" fechado>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {dados.porSemana.map((s) => (
                     <div key={s.inicio} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: CORES.textoSecundario, borderTop: `1px solid ${CORES.borda}`, paddingTop: 8 }}>

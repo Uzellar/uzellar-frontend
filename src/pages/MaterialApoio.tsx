@@ -3,6 +3,7 @@ import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES } from "../theme";
 import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import { mensagemErro } from "../lib/mapaRonda";
+import Emoji, { limpo } from "../components/Emoji";
 
 // Material de apoio (11/2026). O Administrador Master cria pastas,
 // escolhe quem vê (todos os supervisores ou alguns) e envia arquivos.
@@ -258,7 +259,7 @@ function EnvioArquivos({ pastaId, aoTerminar }: { pastaId: string; aoTerminar: (
           onClick={() => entrada.current?.click()}
           className="h-10 px-5 rounded-full bg-[#2563EB] text-white text-sm font-semibold disabled:opacity-30"
         >
-          {enviando ? "Enviando..." : "⬆ Enviar arquivos"}
+          {enviando ? "Enviando..." : limpo("⬆ Enviar arquivos")}
         </button>
         <span className="text-xs text-white/50">PDF, Word, Excel, PowerPoint, imagens e vídeos · até 50 MB cada</span>
         <input ref={entrada} type="file" multiple accept={ACEITOS} className="hidden" onChange={(e) => escolher(e.target.files)} />
@@ -394,7 +395,7 @@ export default function MaterialApoio() {
             <>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Material de apoio</p>
+                  <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Material de apoio</p>
                   <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
                     {master ? "Pastas e arquivos para os supervisores abrirem e baixarem." : "Materiais da equipe. Toque no arquivo para abrir ou baixar, ou envie os seus."}
                   </p>
@@ -433,7 +434,7 @@ export default function MaterialApoio() {
                     className="text-left rounded-xl border border-white/10 bg-white/[0.03] p-4 hover:border-white/25"
                   >
                     <p className="m-0 text-sm font-bold text-white">
-                      📁 {p.nome}
+                      <Emoji icone="pasta">📁 </Emoji>{p.nome}
                       {p.novos > 0 && <Selo texto={`${p.novos} novo${p.novos > 1 ? "s" : ""}`} />}
                     </p>
                     {p.descricao && <p className="m-0 mt-1 text-xs text-white/60">{p.descricao}</p>}
@@ -452,7 +453,7 @@ export default function MaterialApoio() {
               </button>
               <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                 <div className="min-w-0">
-                  <p style={{ fontSize: 20, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo }}>📁 {pastaAberta.nome}</p>
+                  <p className="uz-titulo" style={{ fontSize: 20, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo }}><Emoji icone="pasta">📁 </Emoji>{pastaAberta.nome}</p>
                   {pastaAberta.descricao && <p className="m-0 mt-1 text-xs text-white/60">{pastaAberta.descricao}</p>}
                   {master && <p className="m-0 mt-1 text-xs text-white/40">Quem vê: {nomesQueVeem(pastaAberta)}</p>}
                 </div>
@@ -499,7 +500,7 @@ export default function MaterialApoio() {
                       type="search"
                       value={busca}
                       onChange={(e) => setBusca(e.target.value)}
-                      placeholder="🔍 Pesquisar nesta pasta..."
+                      placeholder={limpo("🔍 Pesquisar nesta pasta...")}
                       className={`${campo} w-full`}
                     />
                     {busca.trim() && (

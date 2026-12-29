@@ -3,6 +3,8 @@ import type { ReactNode, RefObject } from "react";
 import { CORES, FONTES } from "../theme";
 import { normalizarBusca } from "./SeletorCondominio";
 import { estiloCampo, estiloRotulo } from "../lib/estoque";
+import { limpo } from "./Emoji";
+import { destaque } from "../lib/destaque";
 
 // Campos com barra de pesquisa usados na Nova requisição de uniformes:
 // - SeletorPesquisa: escolher uma opção de uma lista (ex.: nome do uniforme);
@@ -47,10 +49,10 @@ function estiloItem(ativo: boolean) {
     width: "100%",
     textAlign: "left" as const,
     padding: "9px 14px",
-    background: ativo ? CORES.vermelhoSuave : "transparent",
+    background: ativo ? destaque().suave : "transparent",
     color: "#fff",
     border: "none",
-    borderLeft: ativo ? `3px solid ${CORES.vermelho}` : "3px solid transparent",
+    borderLeft: ativo ? `3px solid ${destaque().forte}` : "3px solid transparent",
     fontSize: 13,
     fontFamily: FONTES.corpo,
     cursor: "pointer",
@@ -87,7 +89,7 @@ export function SeletorPesquisa({
   opcoes,
   valor,
   onChange,
-  placeholderBusca = "🔍 Pesquisar...",
+  placeholderBusca = limpo("🔍 Pesquisar..."),
   vazio = "Nada encontrado.",
 }: {
   rotulo: string;
@@ -137,7 +139,7 @@ export function SeletorPesquisa({
             textAlign: "left",
             fontFamily: "inherit",
             color: selecionada ? "#fff" : CORES.textoSecundario,
-            border: `1px solid ${aberto ? CORES.vermelhoBorda : "rgba(255,255,255,0.08)"}`,
+            border: `1px solid ${aberto ? destaque().borda : "rgba(255,255,255,0.08)"}`,
           }}
         >
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
@@ -224,10 +226,10 @@ export function CampoContrato({
           onKeyDown={(e) => {
             if (e.key === "Escape" || e.key === "Tab") setAberto(false);
           }}
-          placeholder="🔍 Pesquise ou digite o nome do contrato"
+          placeholder={limpo("🔍 Pesquise ou digite o nome do contrato")}
           maxLength={150}
           autoComplete="off"
-          style={{ ...estiloCampo, width: "100%", border: `1px solid ${aberto ? CORES.vermelhoBorda : "rgba(255,255,255,0.08)"}` }}
+          style={{ ...estiloCampo, width: "100%", border: `1px solid ${aberto ? destaque().borda : "rgba(255,255,255,0.08)"}` }}
         />
         {aberto && contratos.length > 0 && (
           <div style={estiloCaixaLista}>

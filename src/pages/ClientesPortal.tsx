@@ -4,6 +4,8 @@ import NavAdmin from "../components/NavAdmin";
 import { API_URL, authHeaders } from "../lib/api";
 import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, estiloBotaoAcao } from "../theme";
 import { NOME_MODULO, apiPortal, corpo, dataHoraBr, type ClientePortal, type HistoricoCliente, type Modulos } from "../lib/portalCliente";
+import Emoji, { limpo } from "../components/Emoji";
+import { destaque } from "../lib/destaque";
 
 // CLIENTES DO PORTAL (12/2026) — só Administrador Master.
 // Cadastro dos clientes da Ulrik que entram no Portal do Cliente:
@@ -89,7 +91,7 @@ function EscolhaCondominios({ todos, escolhidos, onChange }: { todos: { id: stri
   const alternar = (id: string) => onChange(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id]);
   return (
     <div>
-      <input style={{ ...campo, marginBottom: 8 }} placeholder="🔍 Buscar condomínio" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <input style={{ ...campo, marginBottom: 8 }} placeholder={limpo("🔍 Buscar condomínio")} value={busca} onChange={(e) => setBusca(e.target.value)} />
       <div style={{ maxHeight: 220, overflowY: "auto", border: `1px solid ${CORES.borda}`, borderRadius: 10, padding: 6 }}>
         {lista.map((c) => (
           <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 6px", fontSize: 13, cursor: "pointer" }}>
@@ -275,7 +277,7 @@ function DetalheCliente({
     <button
       type="button"
       onClick={() => setAba(valor)}
-      style={{ fontSize: 12, padding: "7px 12px", borderRadius: 999, border: aba === valor ? "1px solid transparent" : `1px solid ${CORES.borda}`, background: aba === valor ? CORES.vermelho : "transparent", color: aba === valor ? "#fff" : CORES.textoSecundario, cursor: "pointer", fontWeight: 600 }}
+      style={{ fontSize: 12, padding: "7px 12px", borderRadius: 999, border: aba === valor ? "1px solid transparent" : `1px solid ${CORES.borda}`, background: aba === valor ? destaque().forte : "transparent", color: aba === valor ? "#fff" : CORES.textoSecundario, cursor: "pointer", fontWeight: 600 }}
     >
       {texto}
     </button>
@@ -336,11 +338,11 @@ function DetalheCliente({
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
             {cliente.ativo ? (
               <button type="button" disabled={salvando} onClick={() => acao("suspender", { motivo: motivo.trim() || undefined }, "Acesso suspenso.")} style={{ ...estiloBotaoAcao, background: "#dc2626", boxShadow: "none", height: 40, padding: "0 18px", fontSize: 13 }}>
-                🚫 Suspender acesso
+                <Emoji>🚫 </Emoji>Suspender acesso
               </button>
             ) : (
               <button type="button" disabled={salvando} onClick={() => acao("reativar", { motivo: motivo.trim() || undefined }, "Acesso reativado.")} style={{ ...estiloBotaoAcao, background: "#16a34a", boxShadow: "none", height: 40, padding: "0 18px", fontSize: 13 }}>
-                ✅ Reativar acesso
+                <Emoji>✅ </Emoji>Reativar acesso
               </button>
             )}
           </div>
@@ -453,7 +455,7 @@ export default function ClientesPortal() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2.5rem 1.5rem", minWidth: 0 }}>
         <div style={{ maxWidth: 1060, margin: "0 auto", fontFamily: FONTES.corpo }}>
-          <p style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: "0 0 4px", fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Clientes do portal</p>
+          <p className="uz-titulo" style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: "0 0 4px", fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Clientes do portal</p>
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 16px" }}>
             Quem entra no Portal do Cliente, em quais condomínios e com quais módulos. {clientes.length > 0 && `${ativos} ativo(s) de ${clientes.length}.`}
           </p>
@@ -462,7 +464,7 @@ export default function ClientesPortal() {
             <button type="button" onClick={() => { setErroNovo(null); setNovo(true); }} style={{ ...estiloBotaoAcao, height: 42, padding: "0 20px", fontSize: 14 }}>
               ＋ Novo cliente
             </button>
-            <input style={{ ...campo, maxWidth: 360 }} placeholder="🔍 Buscar por nome, e-mail ou condomínio" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <input style={{ ...campo, maxWidth: 360 }} placeholder={limpo("🔍 Buscar por nome, e-mail ou condomínio")} value={busca} onChange={(e) => setBusca(e.target.value)} />
           </div>
 
           {erro && <p style={{ fontSize: 13, color: "#f87171" }}>{erro}</p>}

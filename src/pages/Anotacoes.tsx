@@ -19,6 +19,7 @@ import {
   paraCampoDataHora,
   testarPush,
 } from "../lib/anotacoes";
+import Emoji, { limpo } from "../components/Emoji";
 
 // Anotações do condomínio (11/2026): anotações e ocorrências dos
 // supervisores, por condomínio. Todos veem tudo; quem criou (ou o
@@ -55,7 +56,7 @@ function SeletorTipo({ tipo, setTipo }: { tipo: TipoAnotacao; setTipo: (t: TipoA
           onClick={() => setTipo(t)}
           className={`h-9 flex-1 rounded-lg border text-sm font-semibold ${tipo === t ? "border-[#3B82F6] bg-[#2563EB]/15 text-white" : "border-white/10 text-white/60"}`}
         >
-          {t === "ANOTACAO" ? "📝 Anotação" : "⚠️ Ocorrência"}
+          {t === "ANOTACAO" ? limpo("📝 Anotação") : limpo("⚠️ Ocorrência")}
         </button>
       ))}
     </div>
@@ -74,7 +75,7 @@ function CampoLembrete({ valor, setValor, avisoPush }: { valor: string; setValor
     <div>
       <label className="flex items-center gap-2 text-sm text-white/80 cursor-pointer select-none">
         <input type="checkbox" checked={ligado} onChange={(e) => setValor(e.target.checked ? padrao() : "")} className="w-4 h-4 accent-[#2563EB]" />
-        🔔 Me lembrar (notificação no celular)
+        <Emoji>🔔 </Emoji>Me lembrar (notificação no celular)
       </label>
       {ligado && (
         <div className="mt-2">
@@ -116,7 +117,7 @@ function CartaoNotificacoes({ estado, aoMudar }: { estado: EstadoPush | null; ao
   if (estado === null) return null;
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 mb-4">
-      <p className="text-sm font-bold text-white m-0">🔔 Notificações neste aparelho</p>
+      <p className="text-sm font-bold text-white m-0"><Emoji>🔔 </Emoji>Notificações neste aparelho</p>
       {estado === "ativado" && <p className="text-xs text-emerald-300 mt-1 mb-0">Ativadas — os seus lembretes chegam aqui.</p>}
       {estado === "desativado" && <p className="text-xs text-white/50 mt-1 mb-0">Desativadas. Ative para receber os lembretes das suas anotações.</p>}
       {estado === "bloqueado" && (
@@ -221,7 +222,7 @@ function CartaoAnotacao({
     <div ref={ref} className={`rounded-xl border p-4 mb-3 ${destaque ? "border-[#3B82F6] bg-[#2563EB]/10" : "border-white/10 bg-white/[0.03]"} ${resolvida ? "opacity-70" : ""}`}>
       <div className="flex flex-wrap gap-2 items-center mb-2">
         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${a.tipo === "OCORRENCIA" ? "bg-amber-500/15 text-amber-300" : "bg-white/10 text-white/70"}`}>
-          {a.tipo === "OCORRENCIA" ? "⚠️ Ocorrência" : "📝 Anotação"}
+          {a.tipo === "OCORRENCIA" ? limpo("⚠️ Ocorrência") : limpo("📝 Anotação")}
         </span>
         <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${resolvida ? "bg-emerald-500/15 text-emerald-300" : "bg-sky-500/15 text-sky-300"}`}>
           {resolvida ? "Resolvida" : "Aberta"}
@@ -255,7 +256,7 @@ function CartaoAnotacao({
           </p>
           {a.lembreteEm && (
             <p className="text-xs mt-1 mb-0 text-white/60">
-              🔔 Lembrete {a.minha ? "" : `de ${a.autorNome} `}em {dataHoraBr(a.lembreteEm)}
+              <Emoji>🔔 </Emoji>Lembrete {a.minha ? "" : `de ${a.autorNome} `}em {dataHoraBr(a.lembreteEm)}
               {a.lembreteEnviadoEm ? " · ✓ enviado" : ""}
             </p>
           )}
@@ -372,7 +373,7 @@ export default function Anotacoes() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 760, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Anotações do condomínio</p>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Anotações do condomínio</p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
             Anotações e ocorrências dos supervisores. Todos veem; o lembrete chega só para quem criou.
           </p>

@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts";
 import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES, estiloCartaoVidro } from "../theme";
+import { CORES, FONTES, estiloCartaoVidro, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
 import GestaoVisitas from "../components/GestaoVisitas";
+import Emoji, { limpo } from "../components/Emoji";
 
 // Painel de indicadores do fluxo de Supervisão (visitas operacionais)
 // — separado de propósito do Dashboard de Limpeza. Uma aba por turno
@@ -19,9 +20,9 @@ import GestaoVisitas from "../components/GestaoVisitas";
 type Turno = "DIURNO" | "LIMPEZA" | "NOTURNO";
 
 const ABAS: { turno: Turno; titulo: string; subtitulo: string }[] = [
-  { turno: "DIURNO", titulo: "☀️ Diurno", subtitulo: "Portaria e Zeladoria" },
-  { turno: "LIMPEZA", titulo: "🧹 Limpeza", subtitulo: "Supervisão de limpeza" },
-  { turno: "NOTURNO", titulo: "🌙 Noturno", subtitulo: "Portaria" },
+  { turno: "DIURNO", get titulo() { return limpo("☀️ Diurno"); }, subtitulo: "Portaria e Zeladoria" },
+  { turno: "LIMPEZA", get titulo() { return limpo("🧹 Limpeza"); }, subtitulo: "Supervisão de limpeza" },
+  { turno: "NOTURNO", get titulo() { return limpo("🌙 Noturno"); }, subtitulo: "Portaria" },
 ];
 
 interface Indicadores {
@@ -165,7 +166,7 @@ function Cartao({ rotulo, valor, destaque }: { rotulo: string; valor: string | n
           fontSize: 26,
           fontWeight: 900,
           margin: 0,
-          color: destaque ? CORES.vermelho : CORES.texto,
+          color: destaque ? (ehAdminMaster() ? STATUS.pendente : CORES.vermelho) : CORES.texto,
           fontFamily: FONTES.titulo,
           letterSpacing: "-0.02em",
         }}
@@ -265,6 +266,7 @@ export default function DashboardSupervisao() {
         <div style={{ maxWidth: 980, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
             <p
+              className="uz-titulo"
               style={{
                 fontSize: 26,
                 fontWeight: 900,
@@ -274,22 +276,22 @@ export default function DashboardSupervisao() {
                 letterSpacing: "-0.03em",
               }}
             >
-              {individual ? "Meu dashboard de supervisão" : "Dashboard de Supervisão"}
+              {individual ? "Meu dashboard de supervisão" : "Visitas e metas"}
             </p>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#60a5fa", background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-              👷 Supervisão
+            <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#60a5fa", background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+              <Emoji>👷 </Emoji>Supervisão
             </span>
           </div>
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 16px", fontFamily: FONTES.corpo }}>
             {individual
               ? "Somente as suas visitas, nos condomínios liberados para você."
-              : "Visão geral das rondas por turno — separado do Dashboard de Limpeza."}
+              : "Metas de cada supervisor, controle semanal dos condomínios e histórico por turno."}
           </p>
 
           <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
             {([
-              { v: "gestao", t: "🎯 Metas e controle semanal" },
-              { v: "historico", t: "📈 Histórico por turno" },
+              { v: "gestao", t: limpo("🎯 Metas e controle semanal") },
+              { v: "historico", t: limpo("📈 Histórico por turno") },
             ] as const).map((o) => (
               <button
                 key={o.v}

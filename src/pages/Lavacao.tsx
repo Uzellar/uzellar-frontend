@@ -3,8 +3,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Legend } from "recharts";
 import NavAdmin from "../components/NavAdmin";
 import SeletorCondominio from "../components/SeletorCondominio";
-import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, estiloBotaoAcao } from "../theme";
-import { authHeaders } from "../lib/api";
+import { CORES, FONTES, estiloBotaoSecundario, estiloCartaoVidro, estiloBotaoAcao, STATUS } from "../theme";
+import { authHeaders, ehAdminMaster } from "../lib/api";
 import {
   BASE_LAVACAO,
   COR_SITUACAO,
@@ -25,6 +25,8 @@ import {
   type Programacao,
   type SituacaoLavacao,
 } from "../lib/lavacao";
+import Emoji, { limpo } from "../components/Emoji";
+import { destaque } from "../lib/destaque";
 
 // LAVAÇÃO (12/2026) — planejamento das lavações dos condomínios.
 // Monica (e o Admin Master) cadastram programações, acompanham no
@@ -156,7 +158,7 @@ function EscolhaMultipla({
               cursor: "pointer",
               fontFamily: FONTES.corpo,
               border: marcado(o) ? "1px solid transparent" : `1px solid ${CORES.borda}`,
-              background: marcado(o) ? CORES.vermelho : "transparent",
+              background: marcado(o) ? destaque().forte : "transparent",
               color: marcado(o) ? "#fff" : CORES.textoSecundario,
             }}
           >
@@ -303,7 +305,7 @@ function JanelaProgramacao({
 
         {aviso && (
           <div style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.35)" }}>
-            <p style={{ margin: "0 0 10px", fontSize: 13, color: "#fbbf24", fontWeight: 600 }}>⚠️ {aviso}</p>
+            <p style={{ margin: "0 0 10px", fontSize: 13, color: "#fbbf24", fontWeight: 600 }}><Emoji>⚠️ </Emoji>{aviso}</p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" onClick={() => salvar(true)} disabled={salvando} style={{ ...estiloBotaoAcao, padding: "8px 16px", fontSize: 13 }}>
                 Salvar mesmo assim
@@ -408,7 +410,7 @@ function JanelaDetalhe({ id, aoFechar, aoEditar, aoMudar }: { id: string; aoFech
             </div>
           ) : (
             <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
-              {dados.status !== "CANCELADA" && botao("✏️ Editar", () => aoEditar(dados))}
+              {dados.status !== "CANCELADA" && botao(limpo("✏️ Editar"), () => aoEditar(dados))}
               {dados.status === "PROGRAMADA" && dados.data <= hojeBrasilia() && botao("✓ Marcar como realizada", () => acao("realizada"), true)}
               {dados.status === "PROGRAMADA" && botao("Cancelar programação", () => setCancelando(true))}
               {dados.status !== "PROGRAMADA" && botao(dados.status === "CANCELADA" ? "Reativar" : "Desfazer realizada", () => acao("reativar"))}
@@ -478,10 +480,10 @@ function CalendarioMensal({
                 padding: 6,
                 cursor: "pointer",
                 background: itens.length ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.015)",
-                border: `1px solid ${ehHoje ? "rgba(255,59,59,0.6)" : CORES.borda}`,
+                border: `1px solid ${ehHoje ? (ehAdminMaster() ? destaque().borda : "rgba(255,59,59,0.6)") : CORES.borda}`,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: ehHoje ? 800 : 600, color: ehHoje ? CORES.vermelho : CORES.textoSecundario, marginBottom: 4 }}>{Number(d.slice(8))}</div>
+              <div style={{ fontSize: 12, fontWeight: ehHoje ? 800 : 600, color: ehHoje ? (ehAdminMaster() ? STATUS.acaoClaro : CORES.vermelho) : CORES.textoSecundario, marginBottom: 4 }}>{Number(d.slice(8))}</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                 {itens.map((p) => {
                   const c = COR_SITUACAO[p.situacao];
@@ -565,7 +567,7 @@ function CalendarioAnual({ ano, programacoes, aoAbrirMes }: { ano: number; progr
                       textAlign: "center",
                       padding: "2px 0",
                       borderRadius: 4,
-                      color: c ? "#fff" : d === hoje ? CORES.vermelho : CORES.textoSecundario,
+                      color: c ? "#fff" : d === hoje ? (ehAdminMaster() ? STATUS.acaoClaro : CORES.vermelho) : CORES.textoSecundario,
                       fontWeight: c || d === hoje ? 700 : 400,
                       background: c ? c.cor : "transparent",
                       opacity: sit === "CANCELADA" ? 0.5 : 1,
@@ -684,9 +686,9 @@ export default function Lavacao() {
       <div style={{ flex: 1, padding: "2.5rem 1.5rem", minWidth: 0 }}>
         <div style={{ maxWidth: 1060, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4, flexWrap: "wrap" }}>
-            <p style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Lavação</p>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#22d3ee", background: "rgba(34,211,238,0.12)", border: "1px solid rgba(34,211,238,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-              🫧 Cronograma de lavação
+            <p className="uz-titulo" style={{ fontSize: 26, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.03em" }}>Lavação</p>
+            <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#22d3ee", background: "rgba(34,211,238,0.12)", border: "1px solid rgba(34,211,238,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+              <Emoji>🫧 </Emoji>Cronograma de lavação
             </span>
           </div>
           <p style={{ fontSize: 13, color: CORES.textoSecundario, margin: "0 0 18px", fontFamily: FONTES.corpo }}>
@@ -716,7 +718,7 @@ export default function Lavacao() {
                 title={condominioId ? `Cronograma ${ano} de ${nomeCondominio}` : "Escolha um condomínio"}
                 style={{ ...estiloBotaoSecundario, padding: "10px 18px", fontSize: 13, opacity: condominioId ? 1 : 0.6 }}
               >
-                {gerandoPdf ? "Gerando..." : "📄 GERAR CRONOGRAMA ANUAL"}
+                {gerandoPdf ? "Gerando..." : limpo("📄 GERAR CRONOGRAMA ANUAL")}
               </button>
             </div>
             <SeletorCondominio condominios={condominios} valor={condominioId} onChange={setCondominioId} opcaoTodos="Todos os condomínios" marginBottom={0} />
@@ -727,9 +729,9 @@ export default function Lavacao() {
           <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
             {(
               [
-                { v: "calendario", t: "📅 Calendário" },
-                { v: "programacoes", t: `📋 Programações (${programacoes.length})` },
-                { v: "dashboard", t: "📊 Dashboard" },
+                { v: "calendario", t: limpo("📅 Calendário") },
+                { v: "programacoes", t: limpo(`📋 Programações (${programacoes.length})`) },
+                { v: "dashboard", t: limpo("📊 Dashboard") },
               ] as const
             ).map((o) => (
               <button
@@ -743,8 +745,8 @@ export default function Lavacao() {
                   fontSize: 13,
                   fontWeight: 700,
                   fontFamily: FONTES.corpo,
-                  background: aba === o.v ? "rgba(255,59,59,0.14)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${aba === o.v ? CORES.vermelhoBorda : CORES.borda}`,
+                  background: aba === o.v ? (ehAdminMaster() ? destaque().suave : "rgba(255,59,59,0.14)") : "rgba(255,255,255,0.03)",
+                  border: `1px solid ${aba === o.v ? destaque().borda : CORES.borda}`,
                   color: aba === o.v ? CORES.texto : CORES.textoSecundario,
                 }}
               >
@@ -905,7 +907,7 @@ export default function Lavacao() {
                 </div>
 
                 {dashboard.pendentes.length > 0 && (
-                  <Painel titulo="⚠️ Programações pendentes (marcar como realizada ou remarcar)">
+                  <Painel titulo={limpo("⚠️ Programações pendentes (marcar como realizada ou remarcar)")}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       {dashboard.pendentes.map((p) => (
                         <button

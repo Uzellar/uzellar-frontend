@@ -1,5 +1,6 @@
 import { API_URL, authHeaders } from "./api";
 import { mensagemErro } from "./mapaRonda";
+import { limpo } from "../components/Emoji";
 
 // Confirmação de posto operacional (11/2026).
 
@@ -11,9 +12,9 @@ export type Status = "CONFIRMADO" | "FALTA" | "RECOLHIMENTO" | "FOLGA" | "VAGO" 
 export type TipoCobertura = "RESERVA" | "FT" | "FREELANCER" | "OUTROS" | "SEM_COBERTURA" | "INICIANTE" | "TROCA";
 
 export const ABAS: { aba: Aba; titulo: string; subtitulo: string }[] = [
-  { aba: "DIURNO", titulo: "☀️ Diurno", subtitulo: "Portaria e Zeladoria e Manutenção" },
-  { aba: "LIMPEZA", titulo: "🧹 Limpeza", subtitulo: "Diurno" },
-  { aba: "NOTURNO", titulo: "🌙 Noturno", subtitulo: "Portaria" },
+  { aba: "DIURNO", get titulo() { return limpo("☀️ Diurno"); }, subtitulo: "Portaria e Zeladoria e Manutenção" },
+  { aba: "LIMPEZA", get titulo() { return limpo("🧹 Limpeza"); }, subtitulo: "Diurno" },
+  { aba: "NOTURNO", get titulo() { return limpo("🌙 Noturno"); }, subtitulo: "Portaria" },
 ];
 
 export const ROTULO_AREA: Record<string, string> = {

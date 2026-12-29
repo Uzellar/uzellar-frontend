@@ -6,6 +6,7 @@ import { authHeaders } from "../lib/api";
 import { mensagemErro } from "../lib/mapaRonda";
 import { BASE_POSTOS, ROTULO_AREA, apiPostos, dataBr, dataHoraBr, hojeBrasilia, somarDias } from "../lib/postos";
 import { normalizarBusca } from "../components/SeletorCondominio";
+import { limpo } from "../components/Emoji";
 
 // Histórico de movimentações da Confirmação de posto (11/2026) — só Admin
 // Master. Tudo o que foi marcado, alterado ou desmarcado (com motivo), os
@@ -104,10 +105,10 @@ export default function PostosMovimentacoes() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "1.5rem 1rem 4rem", minWidth: 0 }}>
         <div style={{ maxWidth: 1000, margin: "0 auto" }} className="uz-estoque">
-          <Link to="/confirmacao-posto" className="text-xs text-white/60">
+          <Link to="/confirmacao-posto" className="uz-voltar text-xs text-white/60">
             ← Confirmação de posto
           </Link>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: "6px 0 0", fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: "6px 0 0", fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             Movimentações dos postos
           </p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
@@ -130,7 +131,7 @@ export default function PostosMovimentacoes() {
               className="h-10 px-4 rounded-full text-white text-sm font-semibold disabled:opacity-40 ml-auto"
               style={{ background: STATUS.acao }}
             >
-              {baixando ? "Gerando..." : "⬇ Baixar planilha (Excel)"}
+              {baixando ? "Gerando..." : limpo("⬇ Baixar planilha (Excel)")}
             </button>
           </div>
 
@@ -146,7 +147,7 @@ export default function PostosMovimentacoes() {
               </button>
             ))}
           </div>
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="🔎 Posto, colaborador, quem fez ou motivo" className={`${campo} w-full mb-3`} />
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={limpo("🔎 Posto, colaborador, quem fez ou motivo")} className={`${campo} w-full mb-3`} />
 
           {erro && <p className="text-sm text-red-400">{erro}</p>}
           {dados === null && !erro && <p className="text-sm text-white/50">Carregando...</p>}

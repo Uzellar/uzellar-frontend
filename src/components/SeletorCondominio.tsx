@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { CORES, FONTES } from "../theme";
+import { limpo } from "./Emoji";
+import { destaque } from "../lib/destaque";
 
 // Seletor de condomínio com barra de pesquisa — substitui a fileira de
 // botões (um por condomínio), que ficava enorme com dezenas de
@@ -113,7 +115,7 @@ export default function SeletorCondominio({
             padding: "0 14px",
             borderRadius: 10,
             background: "rgba(255,255,255,0.04)",
-            border: `1px solid ${aberto ? CORES.vermelhoBorda : CORES.borda}`,
+            border: `1px solid ${aberto ? destaque().borda : CORES.borda}`,
             color: "#fff",
             fontSize: 13,
             fontFamily: FONTES.corpo,
@@ -155,7 +157,7 @@ export default function SeletorCondominio({
                   if (e.key === "Enter" && filtrados.length > 0) escolher(filtrados[0].id);
                   if (e.key === "Escape") setAberto(false);
                 }}
-                placeholder="🔍 Pesquisar condomínio..."
+                placeholder={limpo("🔍 Pesquisar condomínio...")}
                 style={{
                   width: "100%",
                   height: 34,
@@ -181,10 +183,10 @@ export default function SeletorCondominio({
                     width: "100%",
                     textAlign: "left",
                     padding: "9px 14px",
-                    background: todosSelecionado ? CORES.vermelhoSuave : "transparent",
+                    background: todosSelecionado ? destaque().suave : "transparent",
                     color: todosSelecionado ? "#fff" : "#ccc",
                     border: "none",
-                    borderLeft: todosSelecionado ? `3px solid ${CORES.vermelho}` : "3px solid transparent",
+                    borderLeft: todosSelecionado ? `3px solid ${destaque().forte}` : "3px solid transparent",
                     borderBottom: `1px solid ${CORES.bordaSuave}`,
                     fontSize: 13,
                     fontWeight: 600,
@@ -210,10 +212,10 @@ export default function SeletorCondominio({
                       width: "100%",
                       textAlign: "left",
                       padding: "9px 14px",
-                      background: c.id === valor ? CORES.vermelhoSuave : "transparent",
+                      background: c.id === valor ? destaque().suave : "transparent",
                       color: c.id === valor ? "#fff" : "#ccc",
                       border: "none",
-                      borderLeft: c.id === valor ? `3px solid ${CORES.vermelho}` : "3px solid transparent",
+                      borderLeft: c.id === valor ? `3px solid ${destaque().forte}` : "3px solid transparent",
                       fontSize: 13,
                       fontFamily: FONTES.corpo,
                       cursor: "pointer",

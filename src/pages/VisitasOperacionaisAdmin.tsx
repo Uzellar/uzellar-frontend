@@ -3,6 +3,7 @@ import { API_URL, authHeaders } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES, STATUS } from "../theme";
 import SeletorCondominio from "../components/SeletorCondominio";
+import Emoji from "../components/Emoji";
 
 // Aba separada de propósito da tela de "Condomínios" — aqui só vive
 // o que pertence ao fluxo de VISITA OPERACIONAL (supervisão): QR
@@ -250,11 +251,11 @@ export default function VisitasOperacionaisAdmin() {
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
           <div style={{ marginBottom: 20 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
-                Visita da supervisão
+              <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+                QR Codes e checklists da supervisão
               </p>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#60a5fa", background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
-                👷 Supervisão
+              <span className="uz-selo-modulo" style={{ fontSize: 11, fontWeight: 700, color: "#60a5fa", background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: 999, padding: "3px 10px" }}>
+                <Emoji>👷 </Emoji>Supervisão
               </span>
             </div>
             <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 0" }}>
@@ -286,7 +287,7 @@ export default function VisitasOperacionaisAdmin() {
                   </p>
                   <div style={{ display: "flex", gap: 12 }}>
                     {detalhe?.qrCodeVisitaUrl && (
-                      <a href={detalhe.qrCodeVisitaUrl} download={`qrcode-visita-${detalhe.nome}.png`} style={{ fontSize: 12, color: "#FF3B3B", textDecoration: "none" }}>
+                      <a href={detalhe.qrCodeVisitaUrl} download={`qrcode-visita-${detalhe.nome}.png`} style={{ fontSize: 12, color: STATUS.acaoClaro, textDecoration: "none" }}>
                         Baixar
                       </a>
                     )}
@@ -424,13 +425,13 @@ export default function VisitasOperacionaisAdmin() {
                   <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
                     <button
                       onClick={() => setNovoTipoResposta("OPCOES")}
-                      style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: novoTipoResposta === "OPCOES" ? "none" : "1px solid rgba(255,255,255,0.08)", background: novoTipoResposta === "OPCOES" ? CORES.vermelho : "transparent", color: novoTipoResposta === "OPCOES" ? "#fff" : "#aaa", cursor: "pointer" }}
+                      style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: novoTipoResposta === "OPCOES" ? "none" : "1px solid rgba(255,255,255,0.08)", background: novoTipoResposta === "OPCOES" ? STATUS.acao : "transparent", color: novoTipoResposta === "OPCOES" ? "#fff" : "#aaa", cursor: "pointer" }}
                     >
                       Múltipla escolha
                     </button>
                     <button
                       onClick={() => setNovoTipoResposta("TEXTO")}
-                      style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: novoTipoResposta === "TEXTO" ? "none" : "1px solid rgba(255,255,255,0.08)", background: novoTipoResposta === "TEXTO" ? CORES.vermelho : "transparent", color: novoTipoResposta === "TEXTO" ? "#fff" : "#aaa", cursor: "pointer" }}
+                      style={{ fontSize: 12, padding: "6px 12px", borderRadius: 8, border: novoTipoResposta === "TEXTO" ? "none" : "1px solid rgba(255,255,255,0.08)", background: novoTipoResposta === "TEXTO" ? STATUS.acao : "transparent", color: novoTipoResposta === "TEXTO" ? "#fff" : "#aaa", cursor: "pointer" }}
                     >
                       Texto livre
                     </button>

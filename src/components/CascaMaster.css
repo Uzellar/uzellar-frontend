@@ -1,0 +1,110 @@
+/* Moldura do Administrador Master (12/2026). Tudo aqui vale só com a
+   classe "uz-master" na página — os demais perfis não são afetados. */
+:root { --uzm-lat: 224px; --uzm-topo: 60px; }
+
+.uz-master .uzm-casca { font-family: "Inter", sans-serif; color: #fff; }
+.uzm-casca a, .uzm-casca button { font-family: inherit; }
+.uzm-casca :focus-visible, .uz-master .uzi :focus-visible { outline: 2px solid #60A5FA; outline-offset: 2px; }
+
+/* A página abre espaço para o menu e a barra do topo. */
+.uz-master #root > div { padding-left: var(--uzm-lat); padding-top: var(--uzm-topo); box-sizing: border-box; }
+.uz-master { scroll-padding-top: calc(var(--uzm-topo) + 12px); }
+
+/* Mesma margem, largura e título em todas as telas (menos as do RH). */
+.uz-master:not(.uz-rh) .uzm-casca + * { padding: 28px 32px 72px !important; min-width: 0; }
+.uz-master:not(.uz-rh) .uzm-casca + * > div:first-child { max-width: 1120px !important; margin-left: auto !important; margin-right: auto !important; }
+.uz-master:not(.uz-rh) .uz-titulo { font-size: 22px !important; font-weight: 800 !important; letter-spacing: -0.02em !important; line-height: 1.25 !important; margin-top: 0 !important; }
+.uz-master .uz-cresce { flex: 1; }
+.uz-master .uz-selo-modulo, .uz-master .uz-voltar { display: none !important; }
+
+/* Letras muito pequenas ou apagadas ficam legíveis. */
+.uz-master:not(.uz-rh) .uzm-casca + * [style*="color: rgb(107, 107, 107)"], .uz-master:not(.uz-rh) .uzm-casca + * [style*="color: rgb(138, 138, 138)"] { color: #A1A1AA !important; }
+.uz-master:not(.uz-rh) .uzm-casca + * :is(.text-white\/40, .text-white\/45, .text-white\/50) { color: rgba(255,255,255,.64); }
+.uz-master:not(.uz-rh) .uzm-casca + * :is([style*="font-size: 10px"], [style*="font-size: 11px"], .text-\[10px\], .text-\[11px\]) { font-size: 12px !important; }
+
+.uz-master:not(.uz-rh) .uzm-casca + * button[style*="border-radius: 9999px"] { white-space: nowrap; flex-shrink: 0; }
+
+/* Menu lateral */
+.uzm-lateral { position: fixed; inset: 0 auto 0 0; width: var(--uzm-lat); z-index: 41; box-sizing: border-box; padding: 0 12px 12px; display: flex; flex-direction: column; background: #0E0E10; border-right: 1px solid rgba(255,255,255,.07); overflow-y: auto; scrollbar-width: thin; }
+.uzm-lateral nav { flex: 1; }
+.uzm-marca { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 800 16px/1 "Inter Tight", "Inter", sans-serif; letter-spacing: -.02em; }
+.uzm-lateral .uzm-marca { min-height: var(--uzm-topo); padding: 0 10px; }
+.uzm-marca img { height: 22px; width: auto; }
+.uzm-bloco p { margin: 18px 12px 6px; font-size: 12px; font-weight: 600; color: #8B8B93; }
+.uzm-secao { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #C4C4CC; font-size: 14px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+.uzm-secao:hover { background: rgba(255,255,255,.05); color: #fff; }
+.uzm-secao[aria-current="page"], .uzm-secao[data-ativa] { background: rgba(59,130,246,.16); color: #fff; font-weight: 600; }
+.uzm-secao[aria-current="page"] svg { color: #60A5FA; }
+.uzm-curto { display: none; }
+.uzm-suporte { margin-top: 12px; flex: none; }
+
+/* Barra do topo */
+.uzm-topo { position: fixed; top: 0; right: 0; left: var(--uzm-lat); height: var(--uzm-topo); z-index: 40; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 24px 0 32px; background: #0A0A0B; border-bottom: 1px solid rgba(255,255,255,.07); }
+.uzm-titulo-barra { flex: 1; font-size: 14px; font-weight: 600; color: #C4C4CC; }
+.uzm-abas { flex: 1; min-width: 0; align-self: stretch; display: flex; margin-left: -12px; }
+.uzm-abas-faixa { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; position: relative; }
+.uzm-abas-faixa::-webkit-scrollbar { display: none; }
+.uzm-aba { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px; border: 0; background: transparent; color: #A1A1AA; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.uzm-aba:hover { color: #fff; }
+.uzm-aba[aria-current="page"] { color: #fff; font-weight: 600; }
+.uzm-aba[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: #3B82F6; border-radius: 2px 2px 0 0; }
+.uzm-mais { position: relative; flex: none; }
+.uzm-busca { flex: none; width: 250px; height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 10px 0 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: #151517; color: #A1A1AA; font-size: 13px; cursor: pointer; }
+.uzm-busca span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uzm-busca kbd { font: 500 11px "Inter", sans-serif; color: #8B8B93; }
+.uzm-icone { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #1B1B1E; color: #fff; cursor: pointer; }
+.uzm-conta { width: 40px; height: 40px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.uzm-iniciais { width: 36px; height: 36px; margin: 2px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #26262B; color: #fff; font-size: 13px; font-weight: 700; }
+
+.uzm-janela { position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; padding: 6px; border-radius: 12px; background: #1B1B1E; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 32px rgba(0,0,0,.45); z-index: 5; }
+.uzm-janela-direita { left: auto; right: 0; min-width: 240px; }
+.uzm-opcao { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #E4E4E7; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
+.uzm-opcao:hover, .uzm-opcao[aria-current="page"] { background: rgba(255,255,255,.07); }
+.uzm-opcao-tema { justify-content: space-between; cursor: default; }
+.uzm-opcao-tema:hover { background: transparent; }
+.uzm-quem { padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 14px; }
+.uzm-quem span { display: block; margin-top: 2px; font-size: 12.5px; color: #A1A1AA; }
+
+/* Tablet e notebook pequeno: menu estreito com ícone e nome curto. */
+@media (max-width: 1199px) {
+  :root { --uzm-lat: 88px; }
+  .uzm-lateral { padding: 0 6px 10px; }
+  .uzm-lateral .uzm-marca { justify-content: center; padding: 0; }
+  .uzm-lateral .uzm-marca span, .uzm-bloco p, .uzm-longo { display: none; }
+  .uzm-curto { display: inline; }
+  .uzm-bloco { border-top: 1px solid rgba(255,255,255,.07); margin-top: 6px; padding-top: 6px; }
+  .uzm-lateral .uzm-secao { flex-direction: column; justify-content: center; gap: 5px; min-height: 54px; padding: 4px 2px; font-size: 11.5px; text-align: center; }
+  .uzm-topo { padding: 0 16px 0 24px; }
+  .uzm-busca { width: 40px; padding: 0; justify-content: center; }
+  .uzm-busca span, .uzm-busca kbd { display: none; }
+  .uz-master:not(.uz-rh) .uzm-casca + * { padding: 24px 24px 64px !important; }
+}
+
+/* Celular */
+@media (max-width: 768px) {
+  :root { --uzm-lat: 0px; --uzm-topo: calc(56px + env(safe-area-inset-top)); }
+  .uz-com-abas { --uzm-topo: calc(100px + env(safe-area-inset-top)); }
+  .uz-master #root > div { flex-direction: column; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .uz-master.uz-rh #root > div { padding-bottom: 0; }
+  .uz-master:not(.uz-rh) .uzm-casca + * { padding: 20px 16px 40px !important; }
+  .uzm-topo { left: 0; flex-wrap: wrap; gap: 0 4px; padding: env(safe-area-inset-top) 10px 0 16px; align-content: flex-start; }
+  .uzm-topo > .uzm-marca { flex: 1; min-width: 0; height: 56px; }
+  .uzm-marca span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .uzm-topo .uzm-icone { background: transparent; }
+  .uzm-conta { width: 44px; height: 44px; }
+  .uzm-iniciais { margin: 4px; }
+  .uzm-abas { flex: 0 0 calc(100% + 26px); height: 44px; margin: 0 -10px 0 -16px; }
+  .uzm-abas-faixa { padding: 0 4px; }
+  .uzm-rodape { position: fixed; inset: auto 0 0 0; z-index: 40; height: 64px; padding: 0 4px env(safe-area-inset-bottom); display: flex; background: #0E0E10; border-top: 1px solid rgba(255,255,255,.08); }
+  .uzm-rodape a, .uzm-rodape button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; background: transparent; color: #A1A1AA; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .uzm-rodape [aria-current="page"] { color: #fff; }
+  .uzm-rodape [aria-current="page"] svg { color: #60A5FA; }
+  .uzm-menu-rh { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #2563EB; color: #fff; cursor: pointer; }
+  .uzm-gaveta { position: fixed; inset: 0; z-index: 90; }
+  .uzm-fundo { position: absolute; inset: 0; background: rgba(0,0,0,.6); }
+  .uzm-gaveta aside { position: absolute; inset: 0 0 0 auto; width: min(320px, 88vw); box-sizing: border-box; padding: calc(10px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; background: #0E0E10; }
+  .uzm-gaveta-topo { display: flex; align-items: center; justify-content: space-between; padding: 0 0 8px 12px; font-size: 16px; }
+  .uzm-gaveta .uzm-secao { min-height: 46px; font-size: 15px; }
+  .uzm-sub { display: flex; align-items: center; min-height: 42px; padding: 0 12px 0 43px; border-radius: 10px; color: #C4C4CC; font-size: 14px; text-decoration: none; }
+  .uzm-sub[aria-current="page"] { color: #fff; font-weight: 600; background: rgba(59,130,246,.16); }
+}

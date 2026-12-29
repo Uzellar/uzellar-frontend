@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { limpo } from "./Emoji";
 
 // Estoque de materiais (12/2026): o mesmo estoque, separado em duas
 // linhas — Uniformes (tudo que já existia) e Materiais (produtos, EPIs,
@@ -42,8 +43,8 @@ export const TEXTOS_LINHA = {
 
 export default function AbasLinhaEstoque({ linha, onChange }: { linha: LinhaEstoque; onChange: (l: LinhaEstoque) => void }) {
   const abas: { v: LinhaEstoque; t: string }[] = [
-    { v: "UNIFORME", t: "👔 Uniformes" },
-    { v: "MATERIAL", t: "🧴 Materiais" },
+    { v: "UNIFORME", t: limpo("👔 Uniformes") },
+    { v: "MATERIAL", t: limpo("🧴 Materiais") },
   ];
   return (
     <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>

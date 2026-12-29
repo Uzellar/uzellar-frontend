@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { API_URL, authHeaders } from "../lib/api";
+import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import NavAdmin from "../components/NavAdmin";
-import { CORES, FONTES } from "../theme";
+import { CORES, FONTES, STATUS } from "../theme";
 import { CondominioRota, linkGoogleMaps, linkRotaGoogleMaps, linkWaze, montarRotas } from "../lib/rotas";
+import { destaque } from "../lib/destaque";
 
 // Aba "Condomínios e rotas" (10/11/2026): os condomínios liberados para
 // quem está logado (o Admin Master vê todos), com endereço e atalhos
@@ -33,8 +34,8 @@ function CartaoCondominio({ c, ordem }: { c: CondominioRota; ordem?: number }) {
             width: 26,
             height: 26,
             borderRadius: 999,
-            background: "rgba(255,59,59,0.15)",
-            color: "#FF3B3B",
+            background: destaque().suave,
+            color: ehAdminMaster() ? STATUS.acaoClaro : "#FF3B3B",
             fontSize: 12,
             fontWeight: 700,
             display: "flex",
@@ -113,7 +114,7 @@ export default function CondominiosRotas() {
 
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             Condomínios e rotas
           </p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
@@ -166,7 +167,7 @@ export default function CondominiosRotas() {
                     </p>
                   </div>
                   {rota.paradas.length > 1 && (
-                    <a href={linkRotaGoogleMaps(rota.paradas)} target="_blank" rel="noopener noreferrer" style={estiloBotao("#FF3B3B")}>
+                    <a href={linkRotaGoogleMaps(rota.paradas)} target="_blank" rel="noopener noreferrer" style={estiloBotao(destaque().forte)}>
                       Rota completa no Maps
                     </a>
                   )}

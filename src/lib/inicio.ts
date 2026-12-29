@@ -5,6 +5,8 @@
 // falhar, aquele item simplesmente não aparece (nada é inventado).
 
 import { API_URL, authHeaders, getToken } from "./api";
+import { consultar } from "./consulta";
+import { hojeBr, somarDiasBr } from "./supervisao";
 import { ABAS, BASE_POSTOS, hojeBrasilia } from "./postos";
 import type { TomStatus } from "../theme";
 import type { NomeIcone } from "../components/Icone";
@@ -83,11 +85,8 @@ export interface Painel {
   atualizadoEm: number;
 }
 
-async function obter<T>(url: string): Promise<T> {
-  const r = await fetch(url, { headers: authHeaders() });
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json();
-}
+// Consulta compartilhada com o Acompanhamento Operacional (lib/consulta.ts).
+const obter = <T,>(url: string) => consultar<T>(url);
 
 // Executa consultas em lotes pequenos (não sobrecarrega o servidor).
 async function emLotes<E, R>(itens: E[], tamanho: number, fn: (e: E) => Promise<R>): Promise<(R | null)[]> {
@@ -184,14 +183,17 @@ async function painelVisitas(ind: Indicador[], pend: Pendencia[]) {
 }
 
 // Pendências dos supervisores (12/2026) — só Administrador Master (a rota
-// só está no menu dele). Semana atual, mesmo resumo da tela do painel.
+// só está no menu dele). Mesmo resumo da tela do painel.
 interface PainelSupervisaoInicio {
   indicadores: { comPendencias: number; naoRegularizadas: number; tratadas: number; semConfiguracao: number; totalSupervisores: number };
   supervisores: { nome: string; semTratativa: number; abertas: number; configurado: boolean }[];
 }
 
 async function painelSupervisores(ind: Indicador[], pend: Pendencia[]) {
-  const d = await obter<PainelSupervisaoInicio>(`${API_URL}/api/supervisao/painel`);
+  // Últimos 7 dias, igual ao painel inicial (antes: semana atual, que
+  // zerava toda segunda-feira com pendências ainda em aberto).
+  const ate = hojeBr();
+  const d = await obter<PainelSupervisaoInicio>(`${API_URL}/api/supervisao/painel?${new URLSearchParams({ de: somarDiasBr(ate, -6), ate })}`);
   const i = d.indicadores;
   if (!i || !i.totalSupervisores) return;
   const semTratativa = d.supervisores.reduce((t, s) => t + s.semTratativa, 0);
@@ -202,7 +204,7 @@ async function painelSupervisores(ind: Indicador[], pend: Pendencia[]) {
     valor: String(i.naoRegularizadas),
     complemento:
       i.naoRegularizadas === 0
-        ? "Nenhuma em aberto nesta semana"
+        ? "Nenhuma em aberto nos últimos 7 dias"
         : `${plural(i.comPendencias, "supervisor", "supervisores")} · ${semTratativa} sem tratativa`,
     tom: i.naoRegularizadas === 0 ? "concluido" : semTratativa > 0 ? "atencao" : "pendente",
     rota: "/pendencias-supervisores",

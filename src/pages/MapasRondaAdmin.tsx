@@ -150,7 +150,7 @@ export default function MapasRondaAdmin() {
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 960, margin: "0 auto" }} className="space-y-4">
           <div>
-            <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Controle de mapas de ronda</p>
+            <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Controle de mapas de ronda</p>
             <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 0" }}>KM rodado por supervisor e veículo, itens faltando e avarias.</p>
           </div>
 

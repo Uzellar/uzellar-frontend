@@ -158,7 +158,7 @@ export default function LocalizacaoEquipe() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Localização da equipe</p>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Localização da equipe</p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 14px" }}>
             Última posição de cada supervisor enviada pelo app aberto. <span style={{ color: "#22c55e" }}>●</span> até 5 min ·{" "}
             <span style={{ color: "#f59e0b" }}>●</span> até 15 min · <span style={{ color: "#9ca3af" }}>●</span> mais antiga (app fechado). Atualiza a cada minuto.

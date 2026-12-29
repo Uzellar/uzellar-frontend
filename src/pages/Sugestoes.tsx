@@ -3,6 +3,7 @@ import NavAdmin from "../components/NavAdmin";
 import { CORES, FONTES } from "../theme";
 import { API_URL, authHeaders, ehAdminMaster } from "../lib/api";
 import { mensagemErro } from "../lib/mapaRonda";
+import Emoji from "../components/Emoji";
 
 // Caixa de sugestões (11/2026). ANÔNIMA: o supervisor envia ideias de
 // melhoria para o aplicativo e o sistema não guarda quem enviou. Só o
@@ -114,7 +115,7 @@ function FormularioSugestao() {
       >
         {enviando ? "Enviando..." : "Enviar sugestão"}
       </button>
-      <p className="text-xs text-white/40 text-center mt-3 mb-0">🔒 Anônima: o sistema não registra quem enviou.</p>
+      <p className="text-xs text-white/40 text-center mt-3 mb-0"><Emoji>🔒 </Emoji>Anônima: o sistema não registra quem enviou.</p>
     </div>
   );
 }
@@ -230,7 +231,7 @@ export default function Sugestoes() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>
             {master ? "Sugestões recebidas" : "Caixa de sugestões"}
           </p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>

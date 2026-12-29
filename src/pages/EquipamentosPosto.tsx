@@ -171,7 +171,7 @@ function LinhaEquipamento({ item, tipos, master, aoMudar }: { item: EquipamentoP
         <div className="flex flex-wrap gap-3 items-start justify-between">
           <div className="min-w-0">
             <p className="m-0 text-sm font-semibold text-white">
-              <span className="inline-block min-w-[2.2rem] text-[#FF3B3B]">{item.quantidade}×</span>
+              <span className={`inline-block min-w-[2.2rem] ${ehAdminMaster() ? "text-white" : "text-[#FF3B3B]"}`}>{item.quantidade}×</span>
               {item.tipoNome}
               {item.modelo && <span className="text-white/60 font-normal"> · {item.modelo}</span>}
             </p>
@@ -367,7 +367,7 @@ export default function EquipamentosPosto() {
       <NavAdmin />
       <div style={{ flex: 1, padding: "2rem 1rem", minWidth: 0 }}>
         <div style={{ maxWidth: 760, margin: "0 auto" }}>
-          <p style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Equipamentos do posto</p>
+          <p className="uz-titulo" style={{ fontSize: 22, fontWeight: 900, color: CORES.texto, margin: 0, fontFamily: FONTES.titulo, letterSpacing: "-0.02em" }}>Equipamentos do posto</p>
           <p style={{ fontSize: 12, color: "#8a8a8a", margin: "4px 0 16px" }}>
             O que cada condomínio tem no posto, desde quando, quantos e se é da empresa ou alugado.
           </p>
