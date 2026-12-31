@@ -4,6 +4,7 @@ import App from './App';
 import './index.css';
 import { instalarTratamentoDeLoginVencido } from './lib/api';
 import { aplicarTema } from './lib/tema';
+import { instalarAtualizacaoAutomatica } from './lib/atualizacao';
 
 // Tema claro/escuro escolhido neste aparelho (antes de desenhar a tela).
 aplicarTema();
@@ -18,6 +19,9 @@ if ('serviceWorker' in navigator) {
     });
   });
 }
+
+// Publicação nova chega sozinha (sem fechar e abrir o app).
+instalarAtualizacaoAutomatica();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
